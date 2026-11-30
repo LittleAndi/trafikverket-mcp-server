@@ -19,7 +19,7 @@ import {
   searchStationsTool,
 } from '../tools/index.js';
 import { toReplacementTrip } from '../tools/replacement-traffic.js';
-import type { RawReplacementStop } from '../types.js';
+import type { RawReplacementStop, RawReplacementTraffic } from '../types.js';
 import { mockTrafikinfo } from './helpers.js';
 import stationsFixture from './fixtures/stations.json';
 import announcementsFixture from './fixtures/train-announcements.json';
@@ -28,6 +28,7 @@ import situationsFixture from './fixtures/situations.json';
 import weatherFixture from './fixtures/weather-observations.json';
 import trainPositionsFixture from './fixtures/train-positions.json';
 import replacementTrafficFixture from './fixtures/replacement-traffic.json';
+import replacementTrafficLive from './fixtures/replacement-traffic-live.json';
 import railwayEventsFixture from './fixtures/railway-events.json';
 
 // Passes through to the real functions; the spy lets a test see when station names are looked up.
@@ -952,6 +953,62 @@ describe('getReplacementTrafficTool', () => {
       );
 
       expect(result.count).toBe(count);
+    });
+  });
+
+  describe('live capture', () => {
+    const trip = (id: string) =>
+      toReplacementTrip(
+        replacementTrafficLive.find((t) => t.Id === id) as RawReplacementTraffic,
+        new Map([['Str', 'Storlien']])
+      );
+
+    it('shapes a finished trip with expected and actual times', () => {
+      const finished = trip('1983487');
+
+      expect(finished).toMatchObject({
+        status: 'finished',
+        toilet: false,
+        replacesTrains: [{ train: '7517', departureDate: '2026-11-27' }],
+        from: 'Storlien',
+        to: 'Åre',
+        departureTime: '2026-11-27T18:44:13.000+01:00',
+        arrivalTime: '2026-11-27T19:38:07.000+01:00',
+      });
+      expect(finished.stops.map((s) => s.signature)).toEqual(['Str', 'Ens', 'Ånn', 'Du', 'Åre']);
+      expect(finished.stops[0]).toMatchObject({
+        plannedDeparture: '2026-11-27T18:38:00.000+01:00',
+        expectedArrival: '2026-11-27T18:38:00.000+01:00',
+        actualArrival: '2026-11-27T18:33:18.000+01:00',
+        actualDeparture: '2026-11-27T18:44:13.000+01:00',
+        delayMinutes: 6,
+        delayBasis: 'actual',
+      });
+      expect(finished.stops[4]).toMatchObject({ disembarkingOnly: true, delayMinutes: -5, delayBasis: 'actual' });
+    });
+
+    it('shapes a trip captured while it was running', () => {
+      const running = trip('1983942');
+
+      expect(running).toMatchObject({ status: 'running', replacesTrains: [{ train: '8952' }] });
+      expect(running.stops).toHaveLength(15);
+      // The estimates were all equal to the planned times and no vehicle times had been published.
+      for (const stop of running.stops) {
+        expect(stop.expectedArrival).toBe(stop.plannedArrival);
+        expect(stop.actualArrival).toBeUndefined();
+        expect(stop.actualDeparture).toBeUndefined();
+        expect(stop).toMatchObject({ delayMinutes: 0, delayBasis: 'estimated' });
+      }
+      // Stops outside the railway network have no signature.
+      expect(running.stops[10].signature).toBeUndefined();
+      expect(running.stops[10].name).toBe(running.stops[10].stopDescription);
+    });
+
+    it('leaves wheelchair access and connections unknown, as the source does not send them', () => {
+      for (const { Id } of replacementTrafficLive) {
+        expect(trip(Id).wheelchairAccessible).toBeUndefined();
+        expect(trip(Id).stops.every((s) => s.connectsTo.length === 0)).toBe(true);
+      }
     });
   });
 

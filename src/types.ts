@@ -222,7 +222,7 @@ export interface RawReplacementStop {
   PlaceSignature?: string;
   PrimaryLocationCode?: number;
   CountryCode?: string;
-  /** Description of the departure, e.g. the destination shown to travellers. */
+  /** Destination shown to travellers; never sent by the only live source (see ConnectingStops). */
   AdvertisedDestination?: string;
   /** Description of the stop itself, e.g. "Busshållplats utanför stationshuset". */
   StopDescription?: string;
@@ -230,6 +230,7 @@ export interface RawReplacementStop {
   PlannedArrivalTime?: string;
   ExpectedArrivalTime?: string;
   PlannedDepartureTime?: string;
+  /** Never sent by the only live source (see ConnectingStops). */
   ExpectedDepartureTime?: string;
   Sequence?: number;
   DisembarkingOnly?: boolean;
@@ -238,6 +239,7 @@ export interface RawReplacementStop {
   VehicleStopArrival?: string;
   /** Actual departure time. */
   VehicleStopDeparture?: string;
+  /** Never sent by the only live source (Nobina TRIP, checked 2026-11-30). */
   ConnectingStops?: RawList<'ConnectingStop', { PlaceSignature?: string; StopId?: string }>;
 }
 
@@ -245,12 +247,14 @@ export interface RawReplacementTraffic {
   Source?: string;
   Id?: string;
   ReplacesTrains?: RawList<'ReplacesTrain', RawReplacedTrain>;
+  /** Never sent by the only live source (see WheelChair). */
   Description?: string;
   VehicleIdentifier?: string;
   /** NeTEx vehicle mode: air, bus, coach, ferry, metro, rail, tram or taxi. */
   VehicleMode?: string;
   /** NeTEx status: planned, ordered, confirmed, running, finished or canceled. */
   Status?: string;
+  /** Never sent by the only live source (Nobina TRIP, checked 2026-11-30). */
   WheelChair?: boolean;
   Toilet?: boolean;
   Stops?: RawList<'Stop', RawReplacementStop>;

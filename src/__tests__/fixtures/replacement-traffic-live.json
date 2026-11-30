@@ -1,0 +1,429 @@
+[
+  {
+    "Source": "Nobina TRIP",
+    "Id": "1983487",
+    "ReplacesTrains": {
+      "ReplacesTrain": [
+        {
+          "TransportOperationalIdentifiers": {
+            "TransportOperationalIdentifier": [
+              {
+                "ObjectType": "TR",
+                "Company": "5068",
+                "Core": "--------7517",
+                "Variant": "00",
+                "TimetableYear": 2026,
+                "StartDate": "2026-11-27"
+              },
+              {
+                "ObjectType": "PA",
+                "Company": "0074",
+                "Core": "--------4937",
+                "Variant": "5T",
+                "TimetableYear": 2026,
+                "StartDate": "2026-11-27"
+              }
+            ]
+          },
+          "AdvertisedTrainIdent": "7517",
+          "ScheduledDepartureDate": "2026-11-27"
+        }
+      ]
+    },
+    "VehicleIdentifier": "EOJ575",
+    "VehicleMode": "bus",
+    "Status": "finished",
+    "Toilet": false,
+    "Stops": {
+      "Stop": [
+        {
+          "StopId": "25",
+          "PlaceSignature": "Str",
+          "PrimaryLocationCode": 3787,
+          "CountryCode": "SE",
+          "StopDescription": "Storlien jvgst. Hpl. stationsplanen.",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 12.100245,
+              "Latitude": 63.31633
+            }
+          },
+          "PlannedArrivalTime": "2026-11-27T18:38:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-27T18:38:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-27T18:38:00.000+01:00",
+          "Sequence": 1,
+          "DisembarkingOnly": false,
+          "VehicleStopArrival": "2026-11-27T18:33:18.000+01:00",
+          "VehicleStopDeparture": "2026-11-27T18:44:13.000+01:00"
+        },
+        {
+          "StopId": "63",
+          "PlaceSignature": "Ens",
+          "PrimaryLocationCode": 781,
+          "CountryCode": "SE",
+          "StopDescription": "Enafors station. Hpl. stationsplanen.",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 12.337211,
+              "Latitude": 63.289993
+            }
+          },
+          "PlannedArrivalTime": "2026-11-27T18:53:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-27T18:59:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-27T18:53:00.000+01:00",
+          "Sequence": 2,
+          "DisembarkingOnly": false,
+          "VehicleStopArrival": "2026-11-27T18:58:23.000+01:00",
+          "VehicleStopDeparture": "2026-11-27T18:58:58.000+01:00"
+        },
+        {
+          "StopId": "37",
+          "PlaceSignature": "Ånn",
+          "PrimaryLocationCode": 4729,
+          "CountryCode": "SE",
+          "StopDescription": "Ånn järnvägsstation Hpl. efter vägen.",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 12.539168,
+              "Latitude": 63.321568
+            }
+          },
+          "PlannedArrivalTime": "2026-11-27T19:05:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-27T19:10:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-27T19:05:00.000+01:00",
+          "Sequence": 3,
+          "DisembarkingOnly": false,
+          "VehicleStopArrival": "2026-11-27T19:08:18.000+01:00",
+          "VehicleStopDeparture": "2026-11-27T19:08:48.000+01:00"
+        },
+        {
+          "StopId": "308",
+          "PlaceSignature": "Du",
+          "PrimaryLocationCode": 712,
+          "CountryCode": "SE",
+          "StopDescription": "Duved station. Hpl. stationsplanen.",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 12.916865,
+              "Latitude": 63.39024
+            }
+          },
+          "PlannedArrivalTime": "2026-11-27T19:28:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-27T19:31:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-27T19:28:00.000+01:00",
+          "Sequence": 4,
+          "DisembarkingOnly": false,
+          "VehicleStopArrival": "2026-11-27T19:27:02.000+01:00",
+          "VehicleStopDeparture": "2026-11-27T19:28:37.000+01:00"
+        },
+        {
+          "StopId": "115",
+          "PlaceSignature": "Åre",
+          "PrimaryLocationCode": 4734,
+          "CountryCode": "SE",
+          "StopDescription": "Åre Resec. Hpl. parkeringen vid perrongen",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.074249,
+              "Latitude": 63.39993
+            }
+          },
+          "PlannedArrivalTime": "2026-11-27T19:43:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-27T19:43:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-27T19:43:00.000+01:00",
+          "Sequence": 5,
+          "DisembarkingOnly": true,
+          "VehicleStopArrival": "2026-11-27T19:38:07.000+01:00"
+        }
+      ]
+    },
+    "Deleted": false,
+    "ModifiedTime": "2026-11-27T18:45:07.002Z"
+  },
+  {
+    "Source": "Nobina TRIP",
+    "Id": "1983942",
+    "ReplacesTrains": {
+      "ReplacesTrain": [
+        {
+          "AdvertisedTrainIdent": "8952",
+          "ScheduledDepartureDate": "2026-11-30"
+        }
+      ]
+    },
+    "VehicleIdentifier": "SE6231",
+    "VehicleMode": "bus",
+    "Status": "running",
+    "Toilet": false,
+    "Stops": {
+      "Stop": [
+        {
+          "StopId": "274",
+          "PlaceSignature": "Toy",
+          "PrimaryLocationCode": 4165,
+          "CountryCode": "SE",
+          "StopDescription": "Torsby Resecentrum",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.001729,
+              "Latitude": 60.136547
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T03:45:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T03:45:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T03:45:00.000+01:00",
+          "Sequence": 1,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "1411",
+          "PlaceSignature": "Ol",
+          "PrimaryLocationCode": 3038,
+          "CountryCode": "SE",
+          "StopDescription": "Oleby Station",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.038638,
+              "Latitude": 60.130177
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T03:55:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T03:55:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T03:55:00.000+01:00",
+          "Sequence": 2,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "433",
+          "PlaceSignature": "Lyv",
+          "PrimaryLocationCode": 2511,
+          "CountryCode": "SE",
+          "StopDescription": "Lysvik, Stationen",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.13759,
+              "Latitude": 60.01574
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T04:11:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T04:11:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T04:11:00.000+01:00",
+          "Sequence": 3,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "1415",
+          "PlaceSignature": "Ebk",
+          "PrimaryLocationCode": 738,
+          "CountryCode": "SE",
+          "StopDescription": "Edsbjörke, Stationen hpl. väg 908",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.171565,
+              "Latitude": 59.902355
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T04:23:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T04:23:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T04:23:00.000+01:00",
+          "Sequence": 4,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "184",
+          "PlaceSignature": "Sun",
+          "PrimaryLocationCode": 3873,
+          "CountryCode": "SE",
+          "StopDescription": "Sunne Resecentrum Hpl. bussplanen",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.148567,
+              "Latitude": 59.83512
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T04:35:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T04:35:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T04:35:00.000+01:00",
+          "Sequence": 5,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "39704",
+          "PlaceSignature": "Kns",
+          "PrimaryLocationCode": 2067,
+          "CountryCode": "SE",
+          "StopDescription": "Busshållplats Kolsnäs.",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.135076,
+              "Latitude": 59.826237
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T04:40:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T04:40:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T04:40:00.000+01:00",
+          "Sequence": 6,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "39696",
+          "PlaceSignature": "Rts",
+          "PrimaryLocationCode": 3238,
+          "CountryCode": "SE",
+          "StopDescription": "Rottneros Hpl. E45",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.101843,
+              "Latitude": 59.793495
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T04:45:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T04:45:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T04:45:00.000+01:00",
+          "Sequence": 7,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "40694",
+          "PlaceSignature": "Öjr",
+          "PrimaryLocationCode": 4863,
+          "CountryCode": "SE",
+          "StopDescription": "Såneby hpl. väg 45",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.096592,
+              "Latitude": 59.776306
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T04:48:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T04:48:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T04:48:00.000+01:00",
+          "Sequence": 8,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "504",
+          "PlaceSignature": "Vät",
+          "PrimaryLocationCode": 4642,
+          "CountryCode": "SE",
+          "StopDescription": "Västra Ämtervik, Stationen",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.146175,
+              "Latitude": 59.72755
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T04:54:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T04:54:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T04:54:00.000+01:00",
+          "Sequence": 9,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "542",
+          "PlaceSignature": "Bäb",
+          "PrimaryLocationCode": 571,
+          "CountryCode": "SE",
+          "StopDescription": "Bäckebron, Stationen",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.165877,
+              "Latitude": 59.661476
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T05:03:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T05:03:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T05:03:00.000+01:00",
+          "Sequence": 10,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "39341",
+          "PrimaryLocationCode": 0,
+          "StopDescription": "Linnedal hpl. väg 45",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.154315,
+              "Latitude": 59.614384
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T05:10:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T05:10:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T05:10:00.000+01:00",
+          "Sequence": 11,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "39342",
+          "PrimaryLocationCode": 0,
+          "StopDescription": "Lövåsen hpl. väg 45",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.173346,
+              "Latitude": 59.57799
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T05:17:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T05:17:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T05:17:00.000+01:00",
+          "Sequence": 12,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "206",
+          "PlaceSignature": "Kil",
+          "PrimaryLocationCode": 1982,
+          "CountryCode": "SE",
+          "StopDescription": "Kil Resecentrum. Hpl. bussplan vid stationshuset.",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.316794,
+              "Latitude": 59.50486
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T05:32:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T05:32:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T05:32:00.000+01:00",
+          "Sequence": 13,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "80104",
+          "PrimaryLocationCode": 0,
+          "StopDescription": "Karlstad,Hpl.  Residenstorget",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.499582,
+              "Latitude": 59.380936
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T05:57:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T05:57:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T05:57:00.000+01:00",
+          "Sequence": 14,
+          "DisembarkingOnly": false
+        },
+        {
+          "StopId": "70",
+          "PlaceSignature": "Ksc",
+          "PrimaryLocationCode": 1953,
+          "CountryCode": "SE",
+          "StopDescription": "Karlstad Central. Läge R (Trädgårdsgatan)",
+          "StopPosition": {
+            "Location": {
+              "Longitude": 13.498962,
+              "Latitude": 59.377518
+            }
+          },
+          "PlannedArrivalTime": "2026-11-30T06:04:00.000+01:00",
+          "ExpectedArrivalTime": "2026-11-30T06:04:00.000+01:00",
+          "PlannedDepartureTime": "2026-11-30T06:04:00.000+01:00",
+          "Sequence": 15,
+          "DisembarkingOnly": false
+        }
+      ]
+    },
+    "Deleted": false,
+    "ModifiedTime": "2026-11-30T02:45:21.489Z"
+  }
+]
