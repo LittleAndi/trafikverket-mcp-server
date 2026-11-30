@@ -63,7 +63,8 @@ function hasEnded(raw: RawOperativeEvent, now: number): boolean {
  * event has outlasted its forecast, so those that end last count: earlier ones were already over before the forecast end.
  */
 function currentImpacts(impact: NonNullable<RawOperativeEvent['TrafficImpact']>, now: number) {
-  const current = impact.filter((i) => !i.EndDateTime || Date.parse(i.EndDateTime) > now);
+  // Written so that a missing or unreadable end time counts as not ended.
+  const current = impact.filter((i) => !(Date.parse(i.EndDateTime ?? '') <= now));
   if (current.length > 0) return current;
   const lastEnd = Date.parse(latest(impact.map((i) => i.EndDateTime)) ?? '');
   return impact.filter((i) => Date.parse(i.EndDateTime ?? '') === lastEnd);

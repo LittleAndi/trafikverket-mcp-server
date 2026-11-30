@@ -336,6 +336,7 @@ describe('getTrainMessagesTool', () => {
       ['an impact that ends right now', [impact(now, 'A'), impact(later, 'B')], ['B']],
       // 01:00 +02:00 is before now, although it sorts after it as a string.
       ['an ended impact with another UTC offset', [impact('2026-11-30T01:00:00.000+02:00', 'A'), impact(later, 'B')], ['B']],
+      ['an ended impact next to one with an unreadable end', [impact(ended, 'A'), impact('?', 'B')], ['B']],
       ['an ended impact next to one without an end', [impact(ended, 'A'), impact(undefined, 'B')], ['B']],
     ])('leaves out %s', async (_label, impacts, expected) => {
       expect(await run(impacts)).toMatchObject({ active: true, affectedLocations: expected });
