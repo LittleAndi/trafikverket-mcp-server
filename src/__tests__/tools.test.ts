@@ -929,6 +929,167 @@ describe('getReplacementTrafficTool', () => {
       expect(trip.stops).toHaveLength(3);
     });
 
+    const lund = row(9, '22:00', { PlaceSignature: 'Lu' });
+
+    it('derives the departure time from a later expected arrival', () => {
+      const trip = tripOf(row(1, '20:20', { PlaceSignature: 'G', ExpectedArrivalTime: at('20:50') }), lund);
+
+      expect(trip.departureTime).toBe(at('20:50'));
+      expect(trip.stops[0]).toMatchObject({ delayMinutes: 30, delayBasis: 'estimated' });
+    });
+
+    it('departs no earlier than a known arrival', () => {
+      const trip = tripOf(
+        row(1, '20:20', { PlaceSignature: 'G', ExpectedArrivalTime: at('20:36'), VehicleStopArrival: at('20:37') }),
+        lund
+      );
+
+      expect(trip.departureTime).toBe(at('20:37'));
+      expect(trip.stops[0]).toMatchObject({ delayMinutes: 17, delayBasis: 'actual' });
+    });
+
+    it('uses a late arrival on the arrival row as the departure when it passes the planned departure', () => {
+      const trip = tripOf(
+        row(1, '20:20', { PlaceSignature: 'G', ExpectedArrivalTime: at('20:40') }),
+        row(2, '20:35', { PlaceSignature: 'G', ExpectedArrivalTime: at('20:35') }),
+        lund
+      );
+
+      expect(trip.departureTime).toBe(at('20:40'));
+      expect(trip.stops[0]).toMatchObject({ delayMinutes: 5, delayBasis: 'estimated' });
+    });
+
+    it('does not count an arrival before the planned departure as a departure delay', () => {
+      const trip = tripOf(
+        row(1, '20:20', { PlaceSignature: 'G', VehicleStopArrival: at('20:25') }),
+        row(2, '20:35', { PlaceSignature: 'G', ExpectedArrivalTime: at('20:33') }),
+        lund
+      );
+
+      expect(trip.departureTime).toBe(at('20:35'));
+      expect(trip.stops[0]).toMatchObject({ delayMinutes: null, delayBasis: 'none' });
+    });
+
+    it.each<[string, RawReplacementStop, number | null, string]>([
+      ['actual arrival', { VehicleStopArrival: at('20:15') }, null, 'none'],
+      ['actual arrival and a late departure', { VehicleStopArrival: at('20:15'), VehicleStopDeparture: at('20:26') }, 6, 'actual'],
+      ['expected arrival', { ExpectedArrivalTime: at('20:15') }, null, 'none'],
+      ['actual arrival after a late estimate', { ExpectedArrivalTime: at('20:30'), VehicleStopArrival: at('20:15') }, null, 'none'],
+      ['actual arrival at a stop without departure times', { PlannedDepartureTime: undefined, VehicleStopArrival: at('20:15') }, null, 'none'],
+    ])('does not report an early departure for an early %s', (_label, overrides, delayMinutes, delayBasis) => {
+      const trip = tripOf(row(1, '20:20', { PlaceSignature: 'G', ...overrides }), lund);
+
+      expect(trip.stops[0]).toMatchObject({ delayMinutes, delayBasis });
+    });
+
+    it.each<[string, RawReplacementStop, string, number | null, string]>([
+      ['a late actual arrival', { VehicleStopArrival: at('20:50') }, '20:50', 15, 'estimated'],
+      ['an early actual arrival after a late estimate', { ExpectedArrivalTime: at('20:50'), VehicleStopArrival: at('20:30') }, '20:35', null, 'none'],
+    ])('uses %s on the departure row', (_label, overrides, departure, delayMinutes, delayBasis) => {
+      const trip = tripOf(row(1, '20:20', { PlaceSignature: 'G' }), row(2, '20:35', { PlaceSignature: 'G', ...overrides }), lund);
+
+      expect(trip.departureTime).toBe(at(departure));
+      expect(trip.stops[0]).toMatchObject({ delayMinutes, delayBasis });
+    });
+
+    it.each<[string, RawReplacementStop, number | null, string]>([
+      ['at the planned time', { VehicleStopArrival: at('20:20') }, 0, 'actual'],
+      ['between an early estimate and the planned time', { ExpectedDepartureTime: at('20:15'), VehicleStopArrival: at('20:18') }, null, 'none'],
+    ])('handles an actual arrival %s', (_label, overrides, delayMinutes, delayBasis) => {
+      const trip = tripOf(row(1, '20:20', { PlaceSignature: 'G', ...overrides }), lund);
+
+      expect(trip.departureTime).toBe(at('20:20'));
+      expect(trip.stops[0]).toMatchObject({ delayMinutes, delayBasis });
+    });
+
+    it('drops an arrival estimate when the departure row shows that the vehicle has arrived', () => {
+      const trip = tripOf(
+        row(1, '20:20', { PlaceSignature: 'G', ExpectedArrivalTime: at('20:50') }),
+        row(2, '20:35', { PlaceSignature: 'G', VehicleStopArrival: at('20:30') }),
+        lund
+      );
+
+      expect(trip.departureTime).toBe(at('20:35'));
+      expect(trip.stops[0]).toMatchObject({ delayMinutes: null, delayBasis: 'none' });
+    });
+
+    it('prefers a known departure over an estimated arrival at the last stop', () => {
+      const trip = tripOf(
+        row(1, '20:20', { PlaceSignature: 'G' }),
+        row(2, '21:00', { PlaceSignature: 'Lu', ExpectedArrivalTime: at('21:10'), VehicleStopDeparture: at('21:02') })
+      );
+
+      expect(trip.stops[1]).toMatchObject({ delayMinutes: 2, delayBasis: 'actual' });
+    });
+
+    it('prefers the arrival delay over the departure at the last stop', () => {
+      const trip = tripOf(
+        row(1, '20:20', { PlaceSignature: 'G' }),
+        row(2, '21:00', { PlaceSignature: 'Lu', VehicleStopArrival: at('20:55'), VehicleStopDeparture: at('21:06') })
+      );
+
+      expect(trip.stops[1]).toMatchObject({ delayMinutes: -5, delayBasis: 'actual' });
+    });
+
+    it('keeps a trip whose departure has passed the planned arrival, without that arrival', async () => {
+      mockTrafikinfo({
+        TrainStation: stationsFixture,
+        ReplacementTraffic: [
+          {
+            Id: 'T',
+            Stops: {
+              Stop: [
+                row(1, '20:10', { PlaceSignature: 'G', VehicleStopArrival: at('21:09') }),
+                row(2, '20:30', { PlaceSignature: 'Lu' }),
+              ],
+            },
+          },
+        ],
+      });
+
+      const result = await getReplacementTrafficTool(getReplacementTrafficSchema.parse({}));
+
+      expect(result.trips).toMatchObject([{ departureTime: at('21:09'), arrivalTime: undefined }]);
+    });
+
+    it('reports an early arrival at the last stop', () => {
+      const trip = tripOf(
+        row(1, '20:20', { PlaceSignature: 'G' }),
+        row(2, '21:00', { PlaceSignature: 'Lu', VehicleStopArrival: at('20:55') })
+      );
+
+      expect(trip.stops[1]).toMatchObject({ delayMinutes: -5, delayBasis: 'actual' });
+      expect(trip.arrivalTime).toBe(at('20:55'));
+    });
+
+    it.each<[string, RawReplacementStop]>([
+      ['arrival', { ExpectedArrivalTime: at('20:20') }],
+      ['departure', { ExpectedDepartureTime: at('20:20') }],
+    ])('does not take an unchanged expected %s as an estimate', (_label, estimate) => {
+      const stop = row(1, '20:20', { PlaceSignature: 'G', ...estimate });
+      const trip = tripOf(stop, { ...stop, Sequence: 2, PlaceSignature: 'Lu' });
+
+      expect(trip.stops).toHaveLength(2);
+      for (const s of trip.stops) expect(s).toMatchObject({ delayMinutes: null, delayBasis: 'none' });
+    });
+
+    it('filters and sorts on the departure time derived from the expected arrival', async () => {
+      const late = (Id: string, clock: string, expected: string) => ({
+        Id,
+        Stops: { Stop: [row(1, clock, { PlaceSignature: 'Lu', ExpectedArrivalTime: at(expected) }), row(2, '22:30', { PlaceSignature: 'G' })] },
+      });
+      mockTrafikinfo({
+        TrainStation: stationsFixture,
+        ReplacementTraffic: [late('B', '20:20', '21:25'), late('A', '21:15', '21:20')],
+      });
+
+      const result = await getReplacementTrafficTool(
+        getReplacementTrafficSchema.parse({ station: 'Lund C', hoursAhead: 0.5 })
+      );
+
+      expect(result.trips.map((t) => t.id)).toEqual(['A', 'B']);
+    });
+
     // now is 21:10, so the window is 20:40 to 21:40 (hoursAhead 0.5).
     it.each([
       ['departs inside the window', '20:30', '20:50', 1],
@@ -997,7 +1158,8 @@ describe('getReplacementTrafficTool', () => {
         expect(stop.expectedArrival).toBe(stop.plannedArrival);
         expect(stop.actualArrival).toBeUndefined();
         expect(stop.actualDeparture).toBeUndefined();
-        expect(stop).toMatchObject({ delayMinutes: 0, delayBasis: 'estimated' });
+        // It was really up to 9 minutes late, so these are not estimates of 0.
+        expect(stop).toMatchObject({ delayMinutes: null, delayBasis: 'none' });
       }
       // Stops outside the railway network have no signature.
       expect(running.stops[10].signature).toBeUndefined();
