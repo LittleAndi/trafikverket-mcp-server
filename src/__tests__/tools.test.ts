@@ -317,6 +317,43 @@ describe('getTrainMessagesTool', () => {
     });
   });
 
+  describe('affected locations', () => {
+    const now = '2026-11-30T00:22:00.000+01:00';
+    const ended = '2026-11-29T23:00:00.000+01:00';
+    const later = '2026-11-30T16:00:00.000+01:00';
+    const impact = (EndDateTime: string | undefined, ...signatures: string[]) => ({
+      EndDateTime,
+      SelectedSection: [{ SectionLocation: signatures.map((Signature) => ({ Signature, Affected: true })) }],
+    });
+    const run = async (impacts: object[], extra: object = {}) => {
+      vi.setSystemTime(new Date(now));
+      mockTrafikinfo({ OperativeEvent: [{ EventState: 1, ModifiedDateTime: now, TrafficImpact: impacts, ...extra }] });
+      return (await getTrainMessagesTool(getTrainMessagesSchema.parse({ activeOnly: false }))).messages[0];
+    };
+
+    it.each([
+      ['an impact that has ended', [impact(ended, 'A', 'B'), impact(later, 'B', 'C')], ['B', 'C']],
+      ['an impact that ends right now', [impact(now, 'A'), impact(later, 'B')], ['B']],
+      // 01:00 +02:00 is before now, although it sorts after it as a string.
+      ['an ended impact with another UTC offset', [impact('2026-11-30T01:00:00.000+02:00', 'A'), impact(later, 'B')], ['B']],
+      ['an ended impact next to one with an unreadable end', [impact(ended, 'A'), impact('?', 'B')], ['B']],
+      ['an ended impact next to one without an end', [impact(ended, 'A'), impact(undefined, 'B')], ['B']],
+    ])('leaves out %s', async (_label, impacts, expected) => {
+      expect(await run(impacts)).toMatchObject({ active: true, affectedLocations: expected });
+    });
+
+    it('keeps the impacts that end last when all impacts of an active event have ended', async () => {
+      // The last two end at the same time, written with different UTC offsets.
+      const message = await run([impact('2026-11-29T20:00:00.000+01:00', 'A'), impact(ended, 'B'), impact('2026-11-29T22:00:00.000Z', 'C')]);
+      expect(message).toMatchObject({ active: true, affectedLocations: ['B', 'C'] });
+    });
+
+    it('keeps all impacts of an event that is not active', async () => {
+      const message = await run([impact(ended, 'A'), impact(later, 'B')], { EventState: 0 });
+      expect(message).toMatchObject({ active: false, affectedLocations: ['A', 'B'] });
+    });
+  });
+
   describe('public message', () => {
     const run = async (...messages: object[]) => {
       mockTrafikinfo({ OperativeEvent: [{ EventState: 1, TrafficImpact: messages.map((PublicMessage) => ({ PublicMessage })) }] });
