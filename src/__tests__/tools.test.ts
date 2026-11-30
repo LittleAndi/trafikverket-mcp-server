@@ -404,6 +404,70 @@ describe('getRoadSituationsTool', () => {
     expect(result.situations[1].lastUpdated).toBeUndefined();
   });
 
+  describe('radius filter per deviation', () => {
+    const near = { latitude: 57.5, longitude: 12.0, radiusKm: 10 };
+    const point = (wkt: string) => ({ Point: { WGS84: wkt } });
+    const run = async (deviations: unknown[]) => {
+      mockTrafikinfo({ Situation: [{ Id: 'S', Deviation: deviations }] });
+      return (await getRoadSituationsTool(getRoadSituationsSchema.parse(near))).situations;
+    };
+
+    it('drops deviations outside the radius', async () => {
+      const found = await run([
+        { Id: 'far', SeverityCode: 5, Geometry: point('POINT (12.0 57.7)') },
+        { Id: 'near', SeverityCode: 2, Geometry: point('POINT (12.0 57.55)') },
+        // 10.04 km away: rounds to 10 but is outside.
+        { Id: 'just-outside', SeverityCode: 2, Geometry: point('POINT (12.0 57.5903)') },
+      ]);
+      expect(found.map((s) => s.id)).toEqual(['near']);
+    });
+
+    it('uses the nearest of point and line', async () => {
+      const found = await run([
+        {
+          Id: 'line-passes',
+          Geometry: { ...point('POINT (12.0 57.7)'), Line: { WGS84: 'LINESTRING (12.0 57.52, 12.0 57.9)' } },
+        },
+        { Id: 'line-only', Geometry: { Line: { WGS84: 'LINESTRING (12.0 57.55, 12.0 57.6)' } } },
+        { Id: 'line-far', Geometry: { Line: { WGS84: 'LINESTRING (12.0 57.7, 12.0 57.8)' } } },
+      ]);
+      expect(found.map((s) => [s.id, s.distanceKm])).toEqual([
+        ['line-passes', 2.2],
+        ['line-only', 5.6],
+      ]);
+    });
+
+    it('keeps deviations without geometry only when a sibling is in range, after those with a distance', async () => {
+      const detour = { Id: 'detour', SeverityCode: 2 };
+      const found = await run([detour, { Id: 'near', SeverityCode: 2, Geometry: point('POINT (12.0 57.55)') }]);
+      expect(found.map((s) => s.id)).toEqual(['near', 'detour']);
+      expect(found[1].distanceKm).toBeUndefined();
+
+      expect(await run([detour, { Id: 'far', Geometry: point('POINT (12.0 57.7)') }])).toEqual([]);
+    });
+  });
+
+  it('applies the limit after filtering and sorting, not in the query', async () => {
+    const situation = (id: string, severity: number, endTime?: string) => ({
+      Id: id,
+      Deviation: [{ Id: id, SeverityCode: severity, EndTime: endTime }],
+    });
+    const requests = mockTrafikinfo({
+      Situation: [
+        situation('ended', 5, '2020-01-01T00:00:00.000+01:00'),
+        situation('minor-1', 2),
+        situation('minor-2', 2),
+        situation('major', 5),
+      ],
+    });
+
+    const result = await getRoadSituationsTool(getRoadSituationsSchema.parse({ limit: 2 }));
+
+    expect(requests[0]).not.toContain('limit=');
+    expect(result.count).toBe(2);
+    expect(result.situations.map((s) => s.id)).toEqual(['major', 'minor-1']);
+  });
+
   it('filters by county both in the query and on the deviations', async () => {
     const requests = mockTrafikinfo({ Situation: situationsFixture });
 
