@@ -427,7 +427,10 @@ export interface ReplacementStop {
   plannedDeparture?: string;
   expectedDeparture?: string;
   actualDeparture?: string;
-  delayMinutes?: number;
+  /** null when there is no basis for a delay, which means unknown rather than on time. */
+  delayMinutes: number | null;
+  /** Never "preliminary": the source has no such times. */
+  delayBasis: DelayBasis;
   disembarkingOnly?: boolean;
   note?: string;
   connectsTo: string[];

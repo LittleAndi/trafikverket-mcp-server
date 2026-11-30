@@ -18,6 +18,8 @@ import {
   searchStationsSchema,
   searchStationsTool,
 } from '../tools/index.js';
+import { toReplacementTrip } from '../tools/replacement-traffic.js';
+import type { RawReplacementStop } from '../types.js';
 import { mockTrafikinfo } from './helpers.js';
 import stationsFixture from './fixtures/stations.json';
 import announcementsFixture from './fixtures/train-announcements.json';
@@ -608,7 +610,7 @@ describe('getReplacementTrafficTool', () => {
       connectsTo: ['Stockholm C'],
     });
     expect(bus.stops[1].delayMinutes).toBe(5);
-    expect(bus.stops[2]).toMatchObject({ disembarkingOnly: true, delayMinutes: undefined });
+    expect(bus.stops[2]).toMatchObject({ disembarkingOnly: true, delayMinutes: null, delayBasis: 'none' });
     expect(bus.atStation).toBeUndefined();
 
     // Single-object lists are unwrapped and unknown signatures fall back to the raw signature.
@@ -653,6 +655,191 @@ describe('getReplacementTrafficTool', () => {
     const result = await getReplacementTrafficTool(getReplacementTrafficSchema.parse({ limit: 1 }));
 
     expect(result).toMatchObject({ count: 1, totalMatches: 2 });
+  });
+
+  describe('consecutive rows for the same place', () => {
+    const at = (clock: string) => `2026-11-02T${clock}:00.000+01:00`;
+    /** A row as the live API sends it: the same planned time for arrival and departure. */
+    const row = (Sequence: number, clock: string, overrides: RawReplacementStop = {}): RawReplacementStop => ({
+      PlannedArrivalTime: at(clock),
+      PlannedDepartureTime: at(clock),
+      DisembarkingOnly: false,
+      Sequence,
+      ...overrides,
+    });
+    const tripOf = (...stops: RawReplacementStop[]) =>
+      toReplacementTrip({ Id: 'T', Stops: { Stop: stops } }, new Map(), 'Lu');
+
+    it('merges rows at the start of a trip', () => {
+      const trip = tripOf(
+        row(2, '18:51', {
+          PlaceSignature: 'Str',
+          ExpectedArrivalTime: at('18:57'),
+          VehicleStopDeparture: at('18:58'),
+        }),
+        row(1, '18:36', { PlaceSignature: 'Str', VehicleStopArrival: at('18:39') }),
+        row(3, '19:30', { PlaceSignature: 'Lu' })
+      );
+
+      expect(trip.stops.map((s) => s.signature)).toEqual(['Str', 'Lu']);
+      expect(trip.stops[0]).toMatchObject({
+        plannedArrival: at('18:36'),
+        actualArrival: at('18:39'),
+        plannedDeparture: at('18:51'),
+        expectedDeparture: at('18:57'),
+        actualDeparture: at('18:58'),
+        delayMinutes: 7,
+        delayBasis: 'actual',
+      });
+      expect(trip.departureTime).toBe(at('18:58'));
+    });
+
+    it('uses the departure row for the delay before departure', () => {
+      const trip = tripOf(
+        row(1, '18:36', { PlaceSignature: 'Str', VehicleStopArrival: at('18:39') }),
+        row(2, '18:51', { PlaceSignature: 'Str', ExpectedArrivalTime: at('18:57') }),
+        row(3, '19:30', { PlaceSignature: 'Lu' })
+      );
+
+      expect(trip.stops[0]).toMatchObject({ delayMinutes: 6, delayBasis: 'estimated' });
+      expect(trip.departureTime).toBe(at('18:57'));
+    });
+
+    it('does not take actual times from the wrong row', () => {
+      const trip = tripOf(
+        row(1, '18:36', { PlaceSignature: 'Str', VehicleStopDeparture: at('18:40') }),
+        row(2, '18:51', { PlaceSignature: 'Str', VehicleStopArrival: at('18:45') })
+      );
+
+      expect(trip.stops[0].actualArrival).toBeUndefined();
+      expect(trip.stops[0].actualDeparture).toBeUndefined();
+      expect(trip.stops[0].delayBasis).toBe('none');
+    });
+
+    it('reports the arrival delay at the end of a trip', () => {
+      const trip = tripOf(
+        row(1, '08:00', { PlaceSignature: 'G' }),
+        row(2, '09:19', { PlaceSignature: 'Lu', VehicleStopArrival: at('09:25') }),
+        row(3, '09:34', { PlaceSignature: 'Lu', ExpectedArrivalTime: at('09:34') })
+      );
+
+      expect(trip.stops[1]).toMatchObject({ delayMinutes: 6, delayBasis: 'actual' });
+    });
+
+    it('keeps rows with different StopIds apart when a row without one is between them', () => {
+      const trip = tripOf(
+        row(1, '10:00', { PlaceSignature: 'G', StopId: 'A', StopDescription: 'Läge A' }),
+        row(2, '10:05', { PlaceSignature: 'G', StopDescription: ' ' }),
+        row(3, '10:10', { PlaceSignature: 'G', StopId: 'B', StopDescription: 'Läge B' })
+      );
+
+      expect(trip.stops.map((s) => s.stopDescription)).toEqual(['Läge A', 'Läge B']);
+    });
+
+    it('drops a vehicle that has left even if its expected arrival is later', async () => {
+      mockTrafikinfo({
+        TrainStation: stationsFixture,
+        ReplacementTraffic: [
+          {
+            Id: 'T',
+            Stops: {
+              Stop: [row(1, '20:20', { PlaceSignature: 'Lu', ExpectedArrivalTime: at('20:50'), VehicleStopDeparture: at('20:30') })],
+            },
+          },
+        ],
+      });
+
+      const result = await getReplacementTrafficTool(getReplacementTrafficSchema.parse({ station: 'Lund C' }));
+
+      expect(result.count).toBe(0);
+    });
+
+    it('merges rows at the end of a trip', () => {
+      const trip = tripOf(
+        row(1, '08:00', { PlaceSignature: 'G' }),
+        row(2, '09:19', { PlaceSignature: 'Lu' }),
+        row(3, '09:34', { PlaceSignature: 'Lu' })
+      );
+
+      expect(trip.stops).toHaveLength(2);
+      expect(trip.arrivalTime).toBe(at('09:19'));
+      expect(trip.atStation).toMatchObject({ plannedArrival: at('09:19'), plannedDeparture: at('09:34') });
+    });
+
+    it('merges rows without a signature by description, and keeps other fields', () => {
+      const trip = tripOf(
+        row(1, '10:00', {
+          StopDescription: 'Dombås stasjon',
+          StopPosition: { Location: { Latitude: 62, Longitude: 9 } },
+          DisembarkingOnly: true,
+          TravellerNote: 'Paus',
+          ConnectingStops: { ConnectingStop: [{ PlaceSignature: 'A' }, { PlaceSignature: 'B' }] },
+        }),
+        row(2, '10:45', {
+          StopDescription: 'Dombås stasjon ',
+          AdvertisedDestination: 'Oslo',
+          TravellerNote: 'Paus ',
+          ConnectingStops: { ConnectingStop: { PlaceSignature: 'B' } },
+        })
+      );
+
+      expect(trip.stops).toHaveLength(1);
+      expect(trip.stops[0]).toMatchObject({
+        latitude: 62,
+        destination: 'Oslo',
+        disembarkingOnly: false,
+        note: 'Paus',
+        connectsTo: ['A', 'B'],
+        delayMinutes: null,
+        delayBasis: 'none',
+      });
+    });
+
+    it.each<[string, RawReplacementStop, RawReplacementStop]>([
+      ['no signature or description', {}, {}],
+      ['different signatures', { PlaceSignature: 'G', StopDescription: 'X' }, { PlaceSignature: 'Gs', StopDescription: 'X' }],
+      ['a signature on one row only', { PlaceSignature: 'G', StopDescription: 'X' }, { StopDescription: 'X' }],
+      ['the same signature but different StopIds', { PlaceSignature: 'G', StopId: 'A' }, { PlaceSignature: 'G', StopId: 'B' }],
+      ['the same description but different StopIds', { StopDescription: 'Stationen', StopId: 'A' }, { StopDescription: 'Stationen', StopId: 'B' }],
+    ])('does not merge rows with %s', (_label, a, b) => {
+      expect(tripOf(row(1, '10:00', a), row(2, '10:10', b)).stops).toHaveLength(2);
+    });
+
+    it('does not merge repeated visits that are not consecutive', () => {
+      const trip = tripOf(
+        row(1, '10:00', { PlaceSignature: 'G' }),
+        row(2, '10:10', { PlaceSignature: 'Gs' }),
+        row(3, '10:20', { PlaceSignature: 'G' })
+      );
+
+      expect(trip.stops).toHaveLength(3);
+    });
+
+    // now is 21:10, so the window is 20:40 to 21:40 (hoursAhead 0.5).
+    it.each([
+      ['departs inside the window', '20:30', '20:50', 1],
+      ['arrives inside the window', '21:30', '21:50', 1],
+      ['leaves before the window', '20:10', '20:30', 0],
+      ['arrives after the window', '21:50', '22:10', 0],
+    ])('with a station, a vehicle that %s', async (_label, arrival, departure, count) => {
+      mockTrafikinfo({
+        TrainStation: stationsFixture,
+        ReplacementTraffic: [
+          {
+            Id: 'T',
+            Stops: {
+              Stop: [row(1, arrival, { PlaceSignature: 'Lu' }), row(2, departure, { PlaceSignature: 'Lu' })],
+            },
+          },
+        ],
+      });
+
+      const result = await getReplacementTrafficTool(
+        getReplacementTrafficSchema.parse({ station: 'Lund C', hoursAhead: 0.5 })
+      );
+
+      expect(result.count).toBe(count);
+    });
   });
 
   it('rejects malformed dates', () => {
