@@ -982,6 +982,56 @@ describe('getReplacementTrafficTool', () => {
       expect(trip.stops[0]).toMatchObject({ delayMinutes, delayBasis });
     });
 
+    it.each<[string, RawReplacementStop, string, number | null, string]>([
+      ['a late actual arrival', { VehicleStopArrival: at('20:50') }, '20:50', 15, 'estimated'],
+      ['an early actual arrival after a late estimate', { ExpectedArrivalTime: at('20:50'), VehicleStopArrival: at('20:30') }, '20:35', null, 'none'],
+    ])('uses %s on the departure row', (_label, overrides, departure, delayMinutes, delayBasis) => {
+      const trip = tripOf(row(1, '20:20', { PlaceSignature: 'G' }), row(2, '20:35', { PlaceSignature: 'G', ...overrides }), lund);
+
+      expect(trip.departureTime).toBe(at(departure));
+      expect(trip.stops[0]).toMatchObject({ delayMinutes, delayBasis });
+    });
+
+    it.each<[string, RawReplacementStop, number | null, string]>([
+      ['at the planned time', { VehicleStopArrival: at('20:20') }, 0, 'actual'],
+      ['between an early estimate and the planned time', { ExpectedDepartureTime: at('20:15'), VehicleStopArrival: at('20:18') }, null, 'none'],
+    ])('handles an actual arrival %s', (_label, overrides, delayMinutes, delayBasis) => {
+      const trip = tripOf(row(1, '20:20', { PlaceSignature: 'G', ...overrides }), lund);
+
+      expect(trip.departureTime).toBe(at('20:20'));
+      expect(trip.stops[0]).toMatchObject({ delayMinutes, delayBasis });
+    });
+
+    it('prefers the arrival delay over the departure at the last stop', () => {
+      const trip = tripOf(
+        row(1, '20:20', { PlaceSignature: 'G' }),
+        row(2, '21:00', { PlaceSignature: 'Lu', VehicleStopArrival: at('20:55'), VehicleStopDeparture: at('21:06') })
+      );
+
+      expect(trip.stops[1]).toMatchObject({ delayMinutes: -5, delayBasis: 'actual' });
+    });
+
+    it('keeps a trip whose departure has passed the planned arrival, without that arrival', async () => {
+      mockTrafikinfo({
+        TrainStation: stationsFixture,
+        ReplacementTraffic: [
+          {
+            Id: 'T',
+            Stops: {
+              Stop: [
+                row(1, '20:10', { PlaceSignature: 'G', VehicleStopArrival: at('21:09') }),
+                row(2, '20:30', { PlaceSignature: 'Lu' }),
+              ],
+            },
+          },
+        ],
+      });
+
+      const result = await getReplacementTrafficTool(getReplacementTrafficSchema.parse({}));
+
+      expect(result.trips).toMatchObject([{ departureTime: at('21:09'), arrivalTime: undefined }]);
+    });
+
     it('reports an early arrival at the last stop', () => {
       const trip = tripOf(
         row(1, '20:20', { PlaceSignature: 'G' }),

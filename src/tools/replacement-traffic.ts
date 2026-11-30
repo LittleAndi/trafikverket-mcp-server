@@ -95,12 +95,13 @@ function mergeRows(rows: RawReplacementStop[], isLastVisit: boolean): RawReplace
   const departure = lastWith(rows, (r) => r.PlannedDepartureTime || r.ExpectedDepartureTime || r.VehicleStopDeparture);
   // Each row has one planned time in practice (arrival = departure), and the API then gives the departure row's
   // estimate as ExpectedArrivalTime. Nothing departs from the last stop, so there it must not hide the arrival delay.
-  // An estimated arrival before the planned departure does not mean the vehicle leaves early.
+  // An actual arrival on that row replaces its estimate. Neither means an early departure when before the planned one.
+  const departureRowArrival = departure?.VehicleStopArrival ?? departure?.ExpectedArrivalTime;
   const departureEstimate =
     !isLastVisit &&
     departure && departure !== arrival && departure.PlannedArrivalTime === departure.PlannedDepartureTime &&
-    isLater(departure.ExpectedArrivalTime, departure.PlannedDepartureTime)
-      ? departure.ExpectedArrivalTime
+    isLater(departureRowArrival, departure.PlannedDepartureTime)
+      ? departureRowArrival
       : undefined;
   const notes = [...new Set(rows.map((r) => r.TravellerNote?.trim()).filter(Boolean))];
   const disembarkingOnly = rows.map((r) => r.DisembarkingOnly);
@@ -157,8 +158,14 @@ function bestDeparture(stop: StopTimes): { at?: string; basis: DelayBasis } {
   if (stop.actualDeparture) return { at: stop.actualDeparture, basis: 'actual' };
   const departure = stop.expectedDeparture ?? stop.plannedDeparture;
   const arrival = stop.actualArrival ?? stop.expectedArrival;
-  if (!departure || isLater(arrival, departure)) {
-    return { at: arrival ?? stop.plannedArrival, basis: stop.actualArrival ? 'actual' : 'estimated' };
+  const arrived: ReturnType<typeof bestDeparture> = {
+    at: arrival ?? stop.plannedArrival,
+    basis: stop.actualArrival ? 'actual' : 'estimated',
+  };
+  // After an early departure estimate, the arrival must still pass the planned departure to count as a delay.
+  if (!departure) return arrived;
+  if (time(arrival) >= time(departure)) {
+    return isLater(stop.plannedDeparture, arrival) ? { at: stop.plannedDeparture, basis: 'estimated' } : arrived;
   }
   return { at: departure, basis: 'estimated' };
 }
@@ -181,6 +188,7 @@ function visitPeriod(stop: ReplacementStop): { start: number; end: number } {
  */
 function delay(stop: StopTimes, last: boolean): Pick<ReplacementStop, 'delayMinutes' | 'delayBasis'> {
   const best = bestDeparture(stop);
+  // At the last stop the departure is only a fallback for an unknown arrival delay.
   const departure: Array<[string | undefined, string | undefined, DelayBasis]> = last
     ? [
         [stop.plannedDeparture, stop.actualDeparture, 'actual'],
@@ -192,7 +200,7 @@ function delay(stop: StopTimes, last: boolean): Pick<ReplacementStop, 'delayMinu
   ];
   // Before the last stop, an early arrival is not an early departure.
   const useArrival = last || (!stop.plannedDeparture && !isLater(stop.plannedArrival, arrival[0][1]));
-  for (const [planned, known, delayBasis] of useArrival ? [...departure, ...arrival] : departure) {
+  for (const [planned, known, delayBasis] of useArrival ? [...arrival, ...departure] : departure) {
     const delayMinutes = minutesBetween(planned, known);
     if (delayMinutes === undefined) continue;
     if (delayBasis === 'estimated' && time(planned) === time(known)) continue;
@@ -246,6 +254,9 @@ export function toReplacementTrip(
   const stops = mergeConsecutiveStops(rows).map((stop, index, all) => toReplacementStop(stop, names, isLast(index, all.length)));
   const first = stops[0];
   const last = stops.at(-1);
+  const departureTime = first && stopTime(first);
+  const arrivalTime =
+    stops.length > 1 && last ? (last.actualArrival ?? last.expectedArrival ?? last.plannedArrival ?? stopTime(last)) : undefined;
 
   return {
     id: raw.Id,
@@ -263,9 +274,9 @@ export function toReplacementTrip(
     })),
     from: first?.name,
     to: stops.length > 1 ? last?.name : undefined,
-    departureTime: first ? stopTime(first) : undefined,
-    arrivalTime:
-      stops.length > 1 && last ? (last.actualArrival ?? last.expectedArrival ?? last.plannedArrival ?? stopTime(last)) : undefined,
+    departureTime,
+    // A planned or expected arrival that the departure has already passed is out of date.
+    arrivalTime: !last?.actualArrival && isLater(departureTime, arrivalTime) ? undefined : arrivalTime,
     atStation: stationSignature ? stops.find((s) => s.signature?.toLowerCase() === stationSignature.toLowerCase()) : undefined,
     stops,
     lastUpdated: raw.ModifiedTime,
