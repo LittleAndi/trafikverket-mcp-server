@@ -341,9 +341,10 @@ describe('getTrainMessagesTool', () => {
       expect(await run(impacts)).toMatchObject({ active: true, affectedLocations: expected });
     });
 
-    it('keeps all impacts of an active event when all of them have ended', async () => {
-      const message = await run([impact('2026-11-29T20:00:00.000+01:00', 'A'), impact(ended, 'B')]);
-      expect(message).toMatchObject({ active: true, affectedLocations: ['A', 'B'] });
+    it('keeps the impacts that end last when all impacts of an active event have ended', async () => {
+      // The last two end at the same time, written with different UTC offsets.
+      const message = await run([impact('2026-11-29T20:00:00.000+01:00', 'A'), impact(ended, 'B'), impact('2026-11-29T22:00:00.000Z', 'C')]);
+      expect(message).toMatchObject({ active: true, affectedLocations: ['B', 'C'] });
     });
 
     it('keeps all impacts of an event that is not active', async () => {

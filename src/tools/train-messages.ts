@@ -59,12 +59,14 @@ function hasEnded(raw: RawOperativeEvent, now: number): boolean {
 }
 
 /**
- * The impacts that tell which locations an active event affects now: those that have not ended. If all have ended the
- * event has outlasted its forecast, so all of them count rather than none.
+ * The impacts that give the affected locations of an active event: those that have not ended. If all have ended the
+ * event has outlasted its forecast, so those that end last count: earlier ones were already over before the forecast end.
  */
 function currentImpacts(impact: NonNullable<RawOperativeEvent['TrafficImpact']>, now: number) {
   const current = impact.filter((i) => !i.EndDateTime || Date.parse(i.EndDateTime) > now);
-  return current.length > 0 ? current : impact;
+  if (current.length > 0) return current;
+  const lastEnd = Date.parse(latest(impact.map((i) => i.EndDateTime)) ?? '');
+  return impact.filter((i) => Date.parse(i.EndDateTime ?? '') === lastEnd);
 }
 
 export function toTrainMessage(
