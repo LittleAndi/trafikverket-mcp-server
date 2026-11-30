@@ -61,7 +61,10 @@ function circle(tag: string, name: string, longitude: number, latitude: number, 
 export const within = (name: string, longitude: number, latitude: number, radiusMeters: number) =>
   circle('WITHIN', name, longitude, latitude, radiusMeters);
 
-/** Matches objects whose WGS 84 geometry field has any part within `radiusMeters` of the given point. */
+/**
+ * Matches objects whose WGS 84 geometry field has any part within `radiusMeters` of the given point.
+ * Large circles can also match slightly outside (up to 2 km seen at 200 km), so re-check the distance.
+ */
 export const intersects = (name: string, longitude: number, latitude: number, radiusMeters: number) =>
   circle('INTERSECTS', name, longitude, latitude, radiusMeters);
 
