@@ -58,6 +58,15 @@ function hasEnded(raw: RawOperativeEvent, now: number): boolean {
   return expectedEnd + EXPECTED_END_GRACE_MS < now && updated < expectedEnd;
 }
 
+/**
+ * The impacts that tell which locations an active event affects now: those that have not ended. If all have ended the
+ * event has outlasted its forecast, so all of them count rather than none.
+ */
+function currentImpacts(impact: NonNullable<RawOperativeEvent['TrafficImpact']>, now: number) {
+  const current = impact.filter((i) => !i.EndDateTime || Date.parse(i.EndDateTime) > now);
+  return current.length > 0 ? current : impact;
+}
+
 export function toTrainMessage(
   raw: RawOperativeEvent,
   names: Map<string, string>,
@@ -75,12 +84,14 @@ export function toTrainMessage(
   const messages = withText.length > 0 ? withText : all;
   const current = messages.find((m) => m.ModifiedDateTime === latest(messages.map((x) => x.ModifiedDateTime))) ?? messages[0];
 
+  const active = raw.EventState === 1 && !hasEnded(raw, now);
+
   return {
     eventId: raw.OperativeEventId,
     eventType: raw.EventType?.Description,
     header: current?.Header?.trim() || undefined,
     description: current?.Description?.trim() || undefined,
-    active: raw.EventState === 1 && !hasEnded(raw, now),
+    active,
     eventState: raw.EventState,
     startTime: raw.StartDateTime,
     endTime: raw.EndDateTime,
@@ -89,7 +100,7 @@ export function toTrainMessage(
     messageLastUpdated: current?.ModifiedDateTime,
     counties: raw.CountyNo ?? [],
     affectedLocations: signatures(
-      impact.flatMap((i) =>
+      (active ? currentImpacts(impact, now) : impact).flatMap((i) =>
         (i.SelectedSection ?? []).flatMap((section) =>
           (section.SectionLocation ?? []).filter((l) => l.Affected).map((l) => l.Signature)
         )

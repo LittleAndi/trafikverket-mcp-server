@@ -311,6 +311,7 @@ export interface TrainMessage {
   /** When the public message behind header and description was last modified. */
   messageLastUpdated?: string;
   counties: number[];
+  /** Of an active event: from impacts that have not ended, or from all of them if all have ended. */
   affectedLocations: string[];
   fromLocations: string[];
   toLocations: string[];
