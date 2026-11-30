@@ -132,8 +132,9 @@ server.registerTool(
       `stations/sections. Optionally filter by county. Use this for "is there a disruption on the railway" ` +
       `questions; use get_train_announcements for per-train timetable and delay data. ` +
       `messageLastUpdated is when the public message shown (header and description) last changed; it can be ` +
-      `older than the event's lastUpdated. ${FRESHNESS_NOTE} ${LAST_UPDATED_NOTE} ` +
-      `${ERROR_NOTE} ${COVERAGE_NOTE}`,
+      `older than the event's lastUpdated. active is this server's reading of eventState (Trafikverket's raw state, ` +
+      `1 = ongoing) together with the end times. ` +
+      `${FRESHNESS_NOTE} ${LAST_UPDATED_NOTE} ${ERROR_NOTE} ${COVERAGE_NOTE}`,
     inputSchema: getTrainMessagesSchema,
     annotations: {
       title: 'Get Railway Traffic Messages',
