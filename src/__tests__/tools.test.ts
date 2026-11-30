@@ -162,6 +162,16 @@ describe('getTrainAnnouncementsTool', () => {
 });
 
 describe('getTrainMessagesTool', () => {
+  // Minutes after the capture in operative-events.json.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-25T16:50:00.000Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   // Real capture of two Västra Götaland events; only Borås C and Varberg are known stations here.
   const stations = [
     ...stationsFixture,
@@ -222,6 +232,101 @@ describe('getTrainMessagesTool', () => {
 
     const request = requests.find((r) => r.includes('objecttype="OperativeEvent"')) as string;
     expect(request).not.toContain('<FILTER>');
+  });
+
+  describe('ended events', () => {
+    const event = (
+      impacts: Array<{ end?: string; message?: string }>,
+      modified: string | undefined,
+      extra: Record<string, unknown> = {}
+    ) => ({
+      OperativeEventId: 'O1',
+      EventState: 1,
+      ModifiedDateTime: modified,
+      TrafficImpact: impacts.map(({ end, message }) => ({
+        EndDateTime: end,
+        // The API touches the impact after it ends, so this is not an update.
+        ModifiedDateTime: '2026-11-29T03:00:00.000+01:00',
+        PublicMessage: message ? { Header: 'H', ModifiedDateTime: message } : undefined,
+      })),
+      ModifiedTime: '2026-11-29T02:00:00.000Z',
+      ...extra,
+    });
+    const run = async (raw: object, now = '2026-11-30T00:22:00.000+01:00', activeOnly = true) => {
+      vi.setSystemTime(new Date(now));
+      mockTrafikinfo({ OperativeEvent: [raw] });
+      return getTrainMessagesTool(getTrainMessagesSchema.parse({ activeOnly }));
+    };
+
+    const stale = event([{ end: '2026-09-10T23:59:00.000+02:00' }], '2026-09-04T16:56:57.201+02:00');
+    const updatedAfterEnd = event([{ end: '2026-11-29T23:30:00.000+01:00' }], '2026-11-30T00:15:00.000+01:00');
+
+    it('drops an event in state 1 whose expected end is long past, and counts what is left', async () => {
+      expect(await run(stale)).toMatchObject({ count: 0, messages: [] });
+    });
+
+    it('returns it as not active, with the raw state, when activeOnly is false', async () => {
+      const result = await run(stale, undefined, false);
+      expect(result.count).toBe(1);
+      expect(result.messages[0]).toMatchObject({ active: false, eventState: 1 });
+    });
+
+    it.each(['2026-11-30T00:22:00.000+01:00', '2026-11-30T04:00:00.000+01:00'])(
+      'keeps an event updated after its expected end (at %s)',
+      async (now) => {
+        expect((await run(updatedAfterEnd, now)).messages[0]).toMatchObject({ active: true });
+      }
+    );
+
+    it.each([
+      ['inside the grace period', '2026-11-30T02:29:00.000+01:00', 1],
+      ['after the grace period', '2026-11-30T02:31:00.000+01:00', 0],
+    ])('applies the grace period to an event not updated since (%s)', async (_label, now, count) => {
+      const raw = event([{ end: '2026-11-29T23:30:00.000+01:00' }], '2026-11-29T23:00:00.000+01:00');
+      expect((await run(raw, now)).count).toBe(count);
+    });
+
+    it.each([
+      ['the latest impact has not ended', event([{ end: '2026-09-10T23:59:00.000+02:00' }, { end: '2026-12-01T00:00:00.000+01:00' }], '2026-09-04T16:56:57.201+02:00')],
+      ['an impact has no end', event([{ end: '2026-09-10T23:59:00.000+02:00' }, {}], '2026-09-04T16:56:57.201+02:00')],
+      ['there are no impacts', event([], '2026-09-04T16:56:57.201+02:00')],
+      ['the last update is unknown', event([{ end: '2026-09-10T23:59:00.000+02:00' }], undefined)],
+      ['the public message was updated after the expected end', event([{ end: '2026-09-10T23:59:00.000+02:00', message: '2026-09-11T08:00:00.000+02:00' }], '2026-09-04T16:56:57.201+02:00')],
+      ['it starts in the future', event([{ end: '2027-01-17T06:00:00.000+01:00' }], '2026-11-17T14:37:35.725+01:00', { StartDateTime: '2027-01-16T22:00:00.000+01:00' })],
+      ['its end time is in the future', event([], undefined, { EndDateTime: '2026-11-30T01:00:00.000+01:00' })],
+    ])('keeps an event when %s', async (_label, raw) => {
+      expect((await run(raw)).messages).toHaveLength(1);
+    });
+
+    it('drops an event whose end time is in the past', async () => {
+      // 00:00 +02:00 is 23:00 the day before in +01:00: the instants are compared, not the strings.
+      const raw = event([], '2026-11-29T23:59:00.000+01:00', { EndDateTime: '2026-11-30T01:00:00.000+02:00' });
+      expect((await run(raw)).count).toBe(0);
+    });
+  });
+
+  describe('public message', () => {
+    const run = async (...messages: object[]) => {
+      mockTrafikinfo({ OperativeEvent: [{ EventState: 1, TrafficImpact: messages.map((PublicMessage) => ({ PublicMessage })) }] });
+      return (await getTrainMessagesTool(getTrainMessagesSchema.parse({}))).messages[0];
+    };
+    const older = '2026-10-25T10:00:00.000+01:00';
+    const newer = '2026-10-25T12:00:00.000+01:00';
+
+    it('shows the newest message with text when a newer one is empty', async () => {
+      const message = await run({ Header: 'Old', Description: 'Text', ModifiedDateTime: older }, { Description: ' ', ModifiedDateTime: newer });
+      expect(message).toMatchObject({ header: 'Old', description: 'Text', messageLastUpdated: older });
+    });
+
+    it('counts a message with only a description as having text', async () => {
+      const message = await run({ Header: 'Old', ModifiedDateTime: older }, { Description: 'New', ModifiedDateTime: newer });
+      expect(message).toMatchObject({ header: undefined, description: 'New', messageLastUpdated: newer });
+    });
+
+    it('falls back to the newest message when none has text', async () => {
+      const message = await run({ ModifiedDateTime: older }, { ModifiedDateTime: newer });
+      expect(message).toMatchObject({ header: undefined, description: undefined, messageLastUpdated: newer });
+    });
   });
 
   it('still works when station names cannot be loaded', async () => {

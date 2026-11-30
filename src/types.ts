@@ -300,7 +300,10 @@ export interface TrainMessage {
   eventType?: string;
   header?: string;
   description?: string;
+  /** This server's reading: EventState is 1 and the event does not look ended (see hasEnded). */
   active: boolean;
+  /** EventState as published by the API: 1 = ongoing, 0 = ended. */
+  eventState?: number;
   startTime?: string;
   endTime?: string;
   expectedEndTime?: string;
