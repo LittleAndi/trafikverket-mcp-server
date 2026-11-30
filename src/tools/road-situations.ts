@@ -35,7 +35,7 @@ export const getRoadSituationsSchema = z.object({
     .min(0.5)
     .max(200)
     .default(25)
-    .describe('Search radius in kilometres around latitude/longitude (0.5-200, default 25), checked for each situation'),
+    .describe('Search radius in kilometres around latitude/longitude (0.5-200, default 25), checked for each returned entry'),
   messageType: z
     .string()
     .optional()

@@ -216,7 +216,8 @@ server.registerTool(
       `obstacles, restrictions and traffic messages, each with severity (code 1-5, higher is more severe), road ` +
       `number, location, start/end time and coordinates. Filter by county and/or by a point plus radius ` +
       `(latitude, longitude, radiusKm); results are ordered by severity, then distance, before limit is applied. ` +
-      `distanceKm is to the nearest part of the point or road stretch. Message types are ` +
+      `distanceKm is to the nearest part of the point or road stretch; entries without a known location (such as ` +
+      `detour notes) have none and belong to a situation that has another entry in range. Message types are ` +
       `Swedish, e.g. "Olycka" (accident) and "Vägarbete" (road work). Use get_road_weather for measured road ` +
       `conditions instead. ${FRESHNESS_NOTE} ${LAST_UPDATED_NOTE} ${ERROR_NOTE} ${COVERAGE_NOTE}`,
     inputSchema: getRoadSituationsSchema,
