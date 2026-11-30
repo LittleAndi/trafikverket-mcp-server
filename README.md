@@ -226,7 +226,7 @@ Returns per trip: replaced trains (number, date, product), `vehicleMode` (`bus`,
 
 The delay is for the departure from the stop, or for the arrival when no departure delay is known. `delayBasis` is `actual`, `estimated` or `none`. With `none`, `delayMinutes` is `null`: the delay is unknown, which is not the same as on time.
 
-`wheelchairAccessible` (per trip) and `connectsTo` (connecting stations, per stop) are filled in only when the operator reports them. No trip had either of them when the API was checked on 2026-11-30, so a missing `wheelchairAccessible` or an empty `connectsTo` means unknown. `expectedDeparture` is set only for merged stops (below), since the live source sends estimates as arrival times, and `description` and `destination` are not sent either. `toilet` was `false` on every trip, which may be a default. An estimated delay of 0 may only repeat the timetable, and `running` can be out of date.
+`wheelchairAccessible` (per trip) and `connectsTo` (connecting stations, per stop) are filled in only when the operator reports them. No trip had either of them when the API was checked on 2026-11-30, so a missing `wheelchairAccessible` or an empty `connectsTo` means unknown. The live source sends estimates as arrival times, so `expectedDeparture` is then set only for merged stops (below), and `description` and `destination` are not sent either. `toilet` was `false` on every trip, which may be a default. An estimated delay of 0 may only repeat the timetable, and `running` can be out of date.
 
 Some operators list arrival and departure at the same place as two consecutive rows. These are merged into one stop, with the arrival times from the first row and the departure times from the last.
 
