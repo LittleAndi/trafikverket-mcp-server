@@ -195,12 +195,11 @@ server.registerTool(
       `confirmed, running, finished, canceled), toilet, and every stop with stop description ` +
       `(where to board), planned/expected/actual times, delay in minutes and traveller notes. delayBasis says ` +
       `what delayMinutes is based on: "actual" or "estimated"; "none" comes with delayMinutes null and means the ` +
-      `delay is unknown, not that the trip is on time. The delay is for the departure, or for the arrival when ` +
-      `no departure delay is known. Consecutive source rows for the same place are merged ` +
-      `into one stop. wheelchairAccessible is left out and connectsTo is empty when the operator does not report ` +
+      `delay is unknown, not that the trip is on time (an estimate that only repeats the planned time counts as ` +
+      `unknown). The delay is for the departure, or for the arrival at the last stop. Consecutive source rows for ` +
+      `the same place are merged into one stop. wheelchairAccessible is left out and connectsTo is empty when the operator does not report ` +
       `them, which is usual: that means unknown, not inaccessible or without connections. toilet false may be a ` +
-      `default rather than a fact, an estimated delay of 0 may only repeat the timetable, and status running can ` +
-      `be out of date. Filter by station ` +
+      `default rather than a fact, and status running can be out of date. Filter by station ` +
       `(name or signature; the stop there is returned as atStation), by replaced train number, and/or by the ` +
       `replaced train's departure date; otherwise trips from minutesBack before now to hoursAhead after now. ` +
       `Operators report this voluntarily, so not every replacement is listed: use get_train_announcements to ` +
