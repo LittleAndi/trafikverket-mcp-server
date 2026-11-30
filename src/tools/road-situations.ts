@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { resolveCounty } from '../counties.js';
-import { distanceKm, parseWgs84Point, round1, validateCoordinates } from '../geo.js';
+import {
+  distanceKm,
+  distanceToLineKm,
+  parseWgs84Line,
+  parseWgs84Point,
+  round1,
+  validateCoordinates,
+  type LatLon,
+} from '../geo.js';
 import { TrafikverketClientError } from '../errors.js';
 import { and, eq, or, queryTrafikinfo, within } from '../trafikverket-client.js';
 import type { RawDeviation, RawSituation, RoadSituation } from '../types.js';
@@ -27,7 +35,7 @@ export const getRoadSituationsSchema = z.object({
     .min(0.5)
     .max(200)
     .default(25)
-    .describe('Search radius in kilometres around latitude/longitude (0.5-200, default 25)'),
+    .describe('Search radius in kilometres around latitude/longitude (0.5-200, default 25), checked for each returned entry'),
   messageType: z
     .string()
     .optional()
@@ -37,12 +45,47 @@ export const getRoadSituationsSchema = z.object({
 
 export type GetRoadSituationsInput = z.infer<typeof getRoadSituationsSchema>;
 
+function isInForce(deviation: { endTime?: string; validUntilFurtherNotice?: boolean }, now: number): boolean {
+  return (
+    deviation.validUntilFurtherNotice === true || !deviation.endTime || Date.parse(deviation.endTime) > now
+  );
+}
+
+/** Distance from origin to the nearest part of the deviation's point or line; undefined when it has no usable geometry. */
+function deviationDistanceKm(deviation: RawDeviation, origin: LatLon): number | undefined {
+  const point = parseWgs84Point(deviation.Geometry?.Point?.WGS84);
+  const line = parseWgs84Line(deviation.Geometry?.Line?.WGS84);
+  if (!point && !line) return undefined;
+  return Math.min(
+    point ? distanceKm(origin, point) : Infinity,
+    line ? distanceToLineKm(origin, line) : Infinity
+  );
+}
+
+/**
+ * WITHIN selects a whole situation when any of its deviations is near, so each deviation's own distance is checked.
+ * Deviations without geometry (detour notes in live data) follow the situation: kept when a sibling still in force
+ * is in range. Geometry in an unknown format is kept too, since the API may have matched on it.
+ */
+function deviationsInRange(deviations: RawDeviation[], origin: LatLon, radiusKm: number, now: number) {
+  const measured = deviations.map((deviation) => ({ deviation, distance: deviationDistanceKm(deviation, origin) }));
+  const anyInRange = measured.some(
+    ({ deviation: d, distance }) =>
+      distance !== undefined &&
+      distance <= radiusKm &&
+      isInForce({ endTime: d.EndTime, validUntilFurtherNotice: d.ValidUntilFurtherNotice }, now)
+  );
+  return measured.filter(({ deviation: { Geometry }, distance }) => {
+    if (distance !== undefined) return distance <= radiusKm;
+    return anyInRange || Boolean(Geometry?.Point?.WGS84 || Geometry?.Line?.WGS84);
+  });
+}
+
 export function toRoadSituation(
   deviation: RawDeviation,
   situationId: string | undefined,
-  origin?: { latitude: number; longitude: number }
+  distance?: number
 ): RoadSituation {
-  const point = parseWgs84Point(deviation.Geometry?.Point?.WGS84);
   return {
     id: deviation.Id,
     situationId,
@@ -64,9 +107,9 @@ export function toRoadSituation(
     endTime: deviation.EndTime,
     validUntilFurtherNotice: deviation.ValidUntilFurtherNotice,
     counties: deviation.CountyNo ?? [],
-    point,
+    point: parseWgs84Point(deviation.Geometry?.Point?.WGS84),
     lineWgs84: deviation.Geometry?.Line?.WGS84,
-    distanceKm: origin && point ? round1(distanceKm(origin, point)) : undefined,
+    distanceKm: distance === undefined ? undefined : round1(distance),
     webLink: deviation.WebLink,
     lastUpdated: deviation.VersionTime,
   };
@@ -99,21 +142,28 @@ export async function getRoadSituationsTool(input: GetRoadSituationsInput) {
           )
         : undefined
     ),
-    limit: input.limit,
+    // No server-side limit: it counts whole situations in arbitrary order, so severe deviations could be cut
+    // before the filtering and sorting below.
   });
   const fetchedAt = new Date().toISOString();
 
   const now = Date.now();
   const situations = raw
-    .flatMap((situation) => (situation.Deviation ?? []).map((d) => toRoadSituation(d, situation.Id, origin)))
+    .flatMap((situation) => {
+      const deviations = situation.Deviation ?? [];
+      const inRange: Array<{ deviation: RawDeviation; distance?: number }> = origin
+        ? deviationsInRange(deviations, origin, input.radiusKm, now)
+        : deviations.map((deviation) => ({ deviation }));
+      return inRange.map(({ deviation, distance }) => toRoadSituation(deviation, situation.Id, distance));
+    })
     // A situation can carry several deviations; keep only those matching the requested filters and still in force.
     .filter((s) => county === undefined || s.counties.includes(county))
     .filter((s) => !input.messageType || s.messageType === input.messageType)
-    .filter((s) => s.validUntilFurtherNotice === true || !s.endTime || Date.parse(s.endTime) > now)
+    .filter((s) => isInForce(s, now))
     .sort(
       (a, b) =>
         (b.severityCode ?? 0) - (a.severityCode ?? 0) ||
-        (a.distanceKm ?? 0) - (b.distanceKm ?? 0) ||
+        (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) ||
         Date.parse(b.startTime ?? '') - Date.parse(a.startTime ?? '') ||
         0
     )

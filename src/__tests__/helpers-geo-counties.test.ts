@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveCounty } from '../counties.js';
-import { distanceKm, parseWgs84Point, validateCoordinates } from '../geo.js';
+import { distanceKm, distanceToLineKm, parseWgs84Line, parseWgs84Point, validateCoordinates } from '../geo.js';
 
 describe('geo helpers', () => {
   it('parses WKT points with longitude first', () => {
@@ -26,6 +26,32 @@ describe('geo helpers', () => {
     expect(km).toBeGreaterThan(385);
     expect(km).toBeLessThan(400);
     expect(distanceKm(stockholm, stockholm)).toBe(0);
+  });
+
+  it('parses WKT lines with longitude first', () => {
+    const line = [
+      { latitude: 57.5, longitude: 12 },
+      { latitude: 57.6, longitude: 12.1 },
+    ];
+    expect(parseWgs84Line('LINESTRING (12 57.5, 12.1 57.6)')).toEqual(line);
+    expect(parseWgs84Line('LINESTRING Z (12 57.5 3, 12.1 57.6 4)')).toEqual(line);
+    expect(parseWgs84Line('POINT (12 57.5)')).toBeUndefined();
+    expect(parseWgs84Line('LINESTRING (12 x, 12.1 57.6)')).toBeUndefined();
+    expect(parseWgs84Line(undefined)).toBeUndefined();
+  });
+
+  it('measures the distance to the nearest part of a line', () => {
+    const origin = { latitude: 57.5, longitude: 12 };
+    const at = (latitude: number, longitude: number) => ({ latitude, longitude });
+    // Passes 0.1 degrees north of the origin, with both ends far away.
+    const passing = [at(57.6, 11), at(57.6, 13)];
+    expect(distanceToLineKm(origin, passing)).toBeCloseTo(distanceKm(origin, at(57.6, 12)), 3);
+    // Beyond the end of the line the end point is nearest.
+    expect(distanceToLineKm(origin, [at(57.7, 12), at(57.9, 12)])).toBeCloseTo(distanceKm(origin, at(57.7, 12)), 6);
+    // Several segments, a zero-length segment and a single point.
+    expect(distanceToLineKm(origin, [at(58, 12), at(57.8, 12), at(57.8, 12), at(57.6, 12)])).toBeCloseTo(11.12, 1);
+    expect(distanceToLineKm(origin, [at(57.6, 12)])).toBeCloseTo(11.12, 1);
+    expect(distanceToLineKm(origin, [at(57, 12), at(58, 12)])).toBeCloseTo(0, 6);
   });
 
   it('validates coordinate ranges', () => {
