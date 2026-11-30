@@ -298,8 +298,18 @@ describe('getTrainMessagesTool', () => {
       expect((await run(raw)).messages).toHaveLength(1);
     });
 
+    it('asks for a few more events so that dropped ones do not use up the limit', async () => {
+      vi.setSystemTime(new Date('2026-11-30T00:22:00.000+01:00'));
+      const requests = mockTrafikinfo({ OperativeEvent: [stale, updatedAfterEnd, updatedAfterEnd] });
+
+      const result = await getTrainMessagesTool(getTrainMessagesSchema.parse({ limit: 1 }));
+
+      expect(requests[0]).toContain('limit="21"');
+      expect(result).toMatchObject({ count: 1, messages: [{ active: true }] });
+    });
+
     it('drops an event whose end time is in the past', async () => {
-      // 00:00 +02:00 is 23:00 the day before in +01:00: the instants are compared, not the strings.
+      // 01:00 +02:00 is 00:00 +01:00, before now (00:22 +01:00), although it sorts after it as a string.
       const raw = event([], '2026-11-29T23:59:00.000+01:00', { EndDateTime: '2026-11-30T01:00:00.000+02:00' });
       expect((await run(raw)).count).toBe(0);
     });
@@ -316,6 +326,11 @@ describe('getTrainMessagesTool', () => {
     it('shows the newest message with text when a newer one is empty', async () => {
       const message = await run({ Header: 'Old', Description: 'Text', ModifiedDateTime: older }, { Description: ' ', ModifiedDateTime: newer });
       expect(message).toMatchObject({ header: 'Old', description: 'Text', messageLastUpdated: older });
+    });
+
+    it('leaves out a blank header', async () => {
+      const message = await run({ Header: ' ', Description: 'Text', ModifiedDateTime: newer });
+      expect(message).toMatchObject({ header: undefined, description: 'Text' });
     });
 
     it('counts a message with only a description as having text', async () => {

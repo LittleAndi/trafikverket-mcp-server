@@ -16,19 +16,16 @@ export const getTrainMessagesSchema = z.object({
       'Only include messages that have not ended yet (default true). Events Trafikverket still lists as ongoing ' +
         'although their expected end passed hours ago without any later update are left out'
     ),
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .max(100)
-    .default(20)
-    .describe('Maximum number of messages to return (1-100); applied before ended events are left out'),
+  limit: z.number().int().min(1).max(100).default(20).describe('Maximum number of messages to return (1-100)'),
 });
 
 export type GetTrainMessagesInput = z.infer<typeof getTrainMessagesSchema>;
 
 /** How long after its expected end an event that has not been updated since still counts as active. */
 const EXPECTED_END_GRACE_MS = 3 * 60 * 60 * 1000;
+
+/** Extra rows to ask for with activeOnly, so that ended events dropped client-side do not use up the limit. */
+const ACTIVE_ONLY_MARGIN = 20;
 
 function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
@@ -80,8 +77,8 @@ export function toTrainMessage(
   return {
     eventId: raw.OperativeEventId,
     eventType: raw.EventType?.Description,
-    header: current?.Header,
-    description: current?.Description?.trim(),
+    header: current?.Header?.trim() || undefined,
+    description: current?.Description?.trim() || undefined,
     active: raw.EventState === 1 && !hasEnded(raw, now),
     eventState: raw.EventState,
     startTime: raw.StartDateTime,
@@ -115,7 +112,7 @@ export async function getTrainMessagesTool(input: GetTrainMessagesInput) {
       input.activeOnly ? eq('EventState', 1) : undefined
     ),
     orderBy: 'ModifiedDateTime desc',
-    limit: input.limit,
+    limit: input.activeOnly ? input.limit + ACTIVE_ONLY_MARGIN : input.limit,
   });
   const now = new Date();
   const fetchedAt = now.toISOString();
@@ -124,7 +121,8 @@ export async function getTrainMessagesTool(input: GetTrainMessagesInput) {
   // Re-check client-side: the API keeps some events in state 1 long after they ended.
   const messages = raw
     .map((m) => toTrainMessage(m, names, now.getTime()))
-    .filter((m) => !input.activeOnly || m.active);
+    .filter((m) => !input.activeOnly || m.active)
+    .slice(0, input.limit);
 
   return {
     fetchedAt,

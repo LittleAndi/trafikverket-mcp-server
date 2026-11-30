@@ -203,11 +203,11 @@ Current railway traffic messages (Trafikverket operative events): track work, fa
 |------------|-----------------|----------|---------|----------------------------------------------------------|
 | county     | string / number | No       | -       | County name (e.g. `"Skåne"`) or code (e.g. `12`)         |
 | activeOnly | boolean         | No       | true    | Only events that have not ended (see `active` below)     |
-| limit      | number          | No       | 20      | 1-100, applied before ended events are left out          |
+| limit      | number          | No       | 20      | 1-100                                                    |
 
 Returns event type, header, description (when a public message has been published), start/end/expected end, the affected stations and sections, the event's `lastUpdated` and `messageLastUpdated` for the message shown (which can be older than the event's). The message shown is the most recently modified one that has text.
 
-`eventState` is Trafikverket's raw state (1 = ongoing, 0 = ended). `active` also looks at the times, because the API leaves some events in state 1 long after they ended: it is false when the end time has passed, or when the expected end passed more than 3 hours ago and neither the event nor its public message has been updated since that expected end. With `activeOnly`, such events are left out, so fewer than `limit` can be returned.
+`eventState` is Trafikverket's raw state (1 = ongoing, 0 = ended). `active` also looks at the times, because the API leaves some events in state 1 long after they ended: it is false when the end time has passed, or when the expected end passed more than 3 hours ago and neither the event nor its public message has been updated since that expected end. With `activeOnly`, such events are left out.
 
 ### get_replacement_traffic
 
