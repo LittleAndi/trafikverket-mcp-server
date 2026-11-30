@@ -293,7 +293,7 @@ describe('getTrainMessagesTool', () => {
       ['the last update is unknown', event([{ end: '2026-09-10T23:59:00.000+02:00' }], undefined)],
       ['the public message was updated after the expected end', event([{ end: '2026-09-10T23:59:00.000+02:00', message: '2026-09-11T08:00:00.000+02:00' }], '2026-09-04T16:56:57.201+02:00')],
       ['it starts in the future', event([{ end: '2027-01-17T06:00:00.000+01:00' }], '2026-11-17T14:37:35.725+01:00', { StartDateTime: '2027-01-16T22:00:00.000+01:00' })],
-      ['its end time is in the future', event([], undefined, { EndDateTime: '2026-11-30T01:00:00.000+01:00' })],
+      ['its end time is in the future', event([{ end: '2026-09-10T23:59:00.000+02:00' }], '2026-09-04T16:56:57.201+02:00', { EndDateTime: '2026-11-30T01:00:00.000+01:00' })],
     ])('keeps an event when %s', async (_label, raw) => {
       expect((await run(raw)).messages).toHaveLength(1);
     });

@@ -44,7 +44,8 @@ function latest(times: Array<string | undefined>): string | undefined {
  * impact ends.
  */
 function hasEnded(raw: RawOperativeEvent, now: number): boolean {
-  if (raw.EndDateTime && Date.parse(raw.EndDateTime) <= now) return true;
+  // A published end time decides; the expected end is only a forecast.
+  if (raw.EndDateTime) return Date.parse(raw.EndDateTime) <= now;
 
   const impact = raw.TrafficImpact ?? [];
   // No impacts, or one without an end time: no expected end to have passed.
