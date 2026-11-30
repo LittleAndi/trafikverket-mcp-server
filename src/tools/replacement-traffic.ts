@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { resolveStation, stationNameMap } from '../stations.js';
 import { and, eq, gte, lte, or, queryTrafikinfo } from '../trafikverket-client.js';
 import type {
+  DelayBasis,
   RawList,
   RawReplacementStop,
   RawReplacementTraffic,
@@ -49,7 +50,7 @@ export type GetReplacementTrafficInput = z.infer<typeof getReplacementTrafficSch
 
 /**
  * Namespace and schema version for ReplacementTraffic, from the live schema catalogue. The query is written from
- * the v1 XSD and not yet verified against the live API (check https://data.trafikverket.se/apb/prod/schema?endpoint= if it starts failing).
+ * the v1 XSD; only the PlannedDepartureTime and PlaceSignature filter paths are verified against the live API (check https://data.trafikverket.se/apb/prod/schema?endpoint= if it starts failing).
  */
 export const REPLACEMENT_TRAFFIC_NAMESPACE = 'JBS';
 export const REPLACEMENT_TRAFFIC_SCHEMA_VERSION = '1.0';
@@ -67,6 +68,63 @@ export function listOf<T>(value: RawList<string, T> | undefined, key: string): T
 }
 
 const time = (value: string | undefined) => (value ? Date.parse(value) : NaN);
+
+/** Last row first, so the value shown is the one for boarding. */
+function lastDefined<K extends keyof RawReplacementStop>(rows: RawReplacementStop[], key: K): RawReplacementStop[K] {
+  return [...rows].reverse().find((row) => row[key] !== undefined)?.[key];
+}
+
+/** Same place: equal signatures or, when neither row has one, equal stop descriptions (and no conflicting StopId). */
+function isSamePlace(a: RawReplacementStop, b: RawReplacementStop): boolean {
+  if (a.PlaceSignature || b.PlaceSignature) {
+    return a.PlaceSignature?.toLowerCase() === b.PlaceSignature?.toLowerCase();
+  }
+  const description = a.StopDescription?.trim();
+  if (!description || description !== b.StopDescription?.trim()) return false;
+  return !a.StopId || !b.StopId || a.StopId === b.StopId;
+}
+
+/** Merges the rows of one visit: arrival times come from the first row, departure times from the last. */
+function mergeRows(rows: RawReplacementStop[]): RawReplacementStop {
+  if (rows.length === 1) return rows[0];
+  const arrival = rows.find((r) => r.PlannedArrivalTime || r.ExpectedArrivalTime || r.VehicleStopArrival);
+  const departure = [...rows].reverse().find((r) => r.PlannedDepartureTime || r.ExpectedDepartureTime || r.VehicleStopDeparture);
+  // Each row has one planned time in practice (arrival = departure), and the API then gives the departure row's
+  // estimate as ExpectedArrivalTime.
+  const departureEstimate =
+    departure && departure !== arrival && departure.PlannedArrivalTime === departure.PlannedDepartureTime
+      ? departure.ExpectedArrivalTime
+      : undefined;
+  const notes = [...new Set(rows.map((r) => r.TravellerNote?.trim()).filter(Boolean))];
+  const disembarkingOnly = rows.map((r) => r.DisembarkingOnly);
+  return {
+    ...rows[0],
+    AdvertisedDestination: lastDefined(rows, 'AdvertisedDestination'),
+    StopDescription: lastDefined(rows, 'StopDescription'),
+    StopPosition: lastDefined(rows, 'StopPosition'),
+    PlannedArrivalTime: arrival?.PlannedArrivalTime,
+    ExpectedArrivalTime: arrival?.ExpectedArrivalTime,
+    VehicleStopArrival: arrival?.VehicleStopArrival,
+    PlannedDepartureTime: departure?.PlannedDepartureTime,
+    ExpectedDepartureTime: departure?.ExpectedDepartureTime ?? departureEstimate,
+    VehicleStopDeparture: departure?.VehicleStopDeparture,
+    // Boarding is possible if any of the rows allows it.
+    DisembarkingOnly: disembarkingOnly.includes(false) ? false : disembarkingOnly.every(Boolean) || undefined,
+    TravellerNote: notes.join('\n') || undefined,
+    ConnectingStops: rows.flatMap((r) => listOf(r.ConnectingStops, 'ConnectingStop')),
+  };
+}
+
+/** Merges consecutive rows for the same place: the source may list arrival and departure as separate rows. */
+function mergeConsecutiveStops(stops: RawReplacementStop[]): RawReplacementStop[] {
+  const visits: RawReplacementStop[][] = [];
+  for (const stop of stops) {
+    const visit = visits.at(-1);
+    if (visit && isSamePlace(visit[visit.length - 1], stop)) visit.push(stop);
+    else visits.push([stop]);
+  }
+  return visits.map(mergeRows);
+}
 
 function minutesBetween(planned: string | undefined, actual: string | undefined): number | undefined {
   const p = time(planned);
@@ -86,10 +144,32 @@ function stopTime(stop: ReplacementStop): string | undefined {
   );
 }
 
+/** When the vehicle is at the stop, from the best known arrival to the best known departure (epoch ms, may be NaN). */
+function visitPeriod(stop: ReplacementStop): { start: number; end: number } {
+  const arrival = time(stop.actualArrival ?? stop.expectedArrival ?? stop.plannedArrival);
+  const departure = time(stopTime(stop));
+  if (Number.isNaN(arrival)) return { start: departure, end: departure };
+  if (Number.isNaN(departure)) return { start: arrival, end: arrival };
+  // A late arrival can pass a departure time that has not been updated.
+  return { start: Math.min(arrival, departure), end: Math.max(arrival, departure) };
+}
+
+/** Delay at departure, or at arrival when there is none, with the kind of time it was computed from. */
+function delay(raw: RawReplacementStop): Pick<ReplacementStop, 'delayMinutes' | 'delayBasis'> {
+  const candidates: Array<[string | undefined, string | undefined, DelayBasis]> = [
+    [raw.PlannedDepartureTime, raw.VehicleStopDeparture ?? raw.ExpectedDepartureTime, raw.VehicleStopDeparture ? 'actual' : 'estimated'],
+    [raw.PlannedArrivalTime, raw.VehicleStopArrival ?? raw.ExpectedArrivalTime, raw.VehicleStopArrival ? 'actual' : 'estimated'],
+  ];
+  for (const [planned, best, delayBasis] of candidates) {
+    const delayMinutes = minutesBetween(planned, best);
+    if (delayMinutes !== undefined) return { delayMinutes, delayBasis };
+  }
+  return { delayMinutes: null, delayBasis: 'none' };
+}
+
 export function toReplacementStop(raw: RawReplacementStop, names: Map<string, string>): ReplacementStop {
   const location = raw.StopPosition?.Location;
   const resolve = (signature: string) => names.get(signature) ?? signature;
-  const departureDelay = minutesBetween(raw.PlannedDepartureTime, raw.VehicleStopDeparture ?? raw.ExpectedDepartureTime);
   return {
     name: raw.PlaceSignature ? resolve(raw.PlaceSignature) : raw.StopDescription,
     signature: raw.PlaceSignature,
@@ -103,14 +183,17 @@ export function toReplacementStop(raw: RawReplacementStop, names: Map<string, st
     plannedDeparture: raw.PlannedDepartureTime,
     expectedDeparture: raw.ExpectedDepartureTime,
     actualDeparture: raw.VehicleStopDeparture,
-    delayMinutes:
-      departureDelay ?? minutesBetween(raw.PlannedArrivalTime, raw.VehicleStopArrival ?? raw.ExpectedArrivalTime),
+    ...delay(raw),
     disembarkingOnly: raw.DisembarkingOnly,
     note: raw.TravellerNote?.trim() || undefined,
-    connectsTo: listOf(raw.ConnectingStops, 'ConnectingStop')
-      .map((c) => c.PlaceSignature)
-      .filter((s): s is string => Boolean(s))
-      .map(resolve),
+    connectsTo: [
+      ...new Set(
+        listOf(raw.ConnectingStops, 'ConnectingStop')
+          .map((c) => c.PlaceSignature)
+          .filter((s): s is string => Boolean(s))
+          .map(resolve)
+      ),
+    ],
   };
 }
 
@@ -119,10 +202,11 @@ export function toReplacementTrip(
   names: Map<string, string>,
   stationSignature?: string
 ): ReplacementTrip {
-  const stops = listOf(raw.Stops, 'Stop')
+  const rows = listOf(raw.Stops, 'Stop')
     .map((stop, index) => ({ stop, order: stop.Sequence ?? index }))
     .sort((a, b) => a.order - b.order)
-    .map(({ stop }) => toReplacementStop(stop, names));
+    .map(({ stop }) => stop);
+  const stops = mergeConsecutiveStops(rows).map((stop) => toReplacementStop(stop, names));
   const first = stops[0];
   const last = stops.at(-1);
 
@@ -193,8 +277,9 @@ export async function getReplacementTrafficTool(input: GetReplacementTrafficInpu
         return trip.replacesTrains.some((t) => t.departureDate?.startsWith(date));
       }
       // At a station: when the vehicle is there. Otherwise: the trip overlaps the window.
-      const start = time(trip.atStation ? stopTime(trip.atStation) : trip.departureTime);
-      const end = time(trip.atStation ? stopTime(trip.atStation) : (trip.arrivalTime ?? trip.departureTime));
+      const { start, end } = trip.atStation
+        ? visitPeriod(trip.atStation)
+        : { start: time(trip.departureTime), end: time(trip.arrivalTime ?? trip.departureTime) };
       if (Number.isNaN(start) || Number.isNaN(end)) return true;
       return end >= from.getTime() && start <= to.getTime();
     })

@@ -222,7 +222,11 @@ Replacement traffic (ersättningstrafik) reported by the train operators: the bu
 | hoursAhead  | number | No       | 12      | 0.5-48, include trips departing up to this many hours after now                      |
 | limit       | number | No       | 20      | 1-50                                                                                 |
 
-Returns per trip: replaced trains (number, date, product), `vehicleMode` (`bus`, `coach`, `taxi`, ...), `status` (`planned`, `ordered`, `confirmed`, `running`, `finished`, `canceled`), vehicle identifier, `wheelchairAccessible`, `toilet`, origin/destination, departure/arrival time and every stop in order with stop description (where to board), coordinates, planned/expected/actual arrival and departure, `delayMinutes`, `disembarkingOnly`, traveller note and connecting stations, plus `lastUpdated` per trip. With `station`, the stop there is also returned as `atStation` and trips are ordered by the time at that stop.
+Returns per trip: replaced trains (number, date, product), `vehicleMode` (`bus`, `coach`, `taxi`, ...), `status` (`planned`, `ordered`, `confirmed`, `running`, `finished`, `canceled`), vehicle identifier, `wheelchairAccessible`, `toilet`, origin/destination, departure/arrival time and every stop in order with stop description (where to board), coordinates, planned/expected/actual arrival and departure, `delayMinutes` (positive = late), `delayBasis`, `disembarkingOnly`, traveller note and connecting stations, plus `lastUpdated` per trip. With `station`, the stop there is also returned as `atStation` and trips are ordered by the time at that stop.
+
+`delayBasis` is `actual`, `estimated` or `none`. With `none`, `delayMinutes` is `null`: the delay is unknown, which is not the same as on time.
+
+Some operators list arrival and departure at the same place as two consecutive rows. These are merged into one stop, with the arrival times from the first row and the departure times from the last.
 
 ### get_railway_events
 
