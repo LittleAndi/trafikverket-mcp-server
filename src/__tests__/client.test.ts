@@ -6,6 +6,7 @@ import {
   eq,
   escapeXml,
   exists,
+  intersects,
   or,
   queryTrafikinfo,
   within,
@@ -72,6 +73,12 @@ describe('request building', () => {
   it('builds a WITHIN filter with longitude first', () => {
     expect(within('Geometry.WGS84', 11.97, 57.71, 25000)).toBe(
       '<WITHIN name="Geometry.WGS84" shape="center" value="11.97 57.71" radius="25000m" />'
+    );
+  });
+
+  it('builds an INTERSECTS filter with longitude first', () => {
+    expect(intersects('Geometry.Line.WGS84', 11.97, 57.71, 25000)).toBe(
+      '<INTERSECTS name="Geometry.Line.WGS84" shape="center" value="11.97 57.71" radius="25000m" />'
     );
   });
 });

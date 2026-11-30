@@ -386,7 +386,9 @@ describe('getRoadSituationsTool', () => {
     expect(request).toContain(
       '<WITHIN name="Deviation.Geometry.Point.WGS84" shape="center" value="12 57.6" radius="30000m" />'
     );
-    expect(request).toContain('<WITHIN name="Deviation.Geometry.Line.WGS84"');
+    expect(request).toContain(
+      '<INTERSECTS name="Deviation.Geometry.Line.WGS84" shape="center" value="12 57.6" radius="30000m" />'
+    );
 
     // The already-ended deviation is dropped; the rest is ordered by severity.
     expect(result.count).toBe(2);

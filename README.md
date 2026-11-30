@@ -255,7 +255,7 @@ Current incidents on the state road network.
 | messageType | string          | No       | -       | Swedish message type as used by Trafikverket, e.g. `"Olycka"`, `"Vägarbete"`       |
 | limit       | number          | No       | 25      | 1-100                                                                              |
 
-Results are ordered by severity (code 1-5, higher is more severe), then distance, and `limit` is applied last. In a radius search each entry's `distanceKm` is to the nearest part of its point or road stretch (rounded to 0.1 km) and entries farther away than `radiusKm` are left out; entries without a location (such as detour notes) are included without `distanceKm` when another part of the same situation is in range. A road stretch that only passes through the circle, with its point outside, is not found. Each entry has message, type, severity, road number and name, location, start/end time, restrictions, coordinates and `lastUpdated`.
+Results are ordered by severity (code 1-5, higher is more severe), then distance, and `limit` is applied last. In a radius search each entry's `distanceKm` is to the nearest part of its point or road stretch (rounded to 0.1 km) and entries farther away than `radiusKm` are left out; entries without a location (such as detour notes) are included without `distanceKm` when another part of the same situation is in range. Each entry has message, type, severity, road number and name, location, start/end time, restrictions, coordinates and `lastUpdated`.
 
 ### get_road_weather
 

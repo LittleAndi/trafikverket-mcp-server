@@ -47,13 +47,26 @@ export const lte = (name: string, value: FilterValue) => comparison('LTE', name,
 /** Matches objects where `name` has a value (`exists = true`) or is missing (`exists = false`). */
 export const exists = (name: string, present: boolean) => comparison('EXISTS', name, present);
 
-/** Matches objects whose WGS 84 point/geometry field lies within `radiusMeters` of the given point. */
-export function within(name: string, longitude: number, latitude: number, radiusMeters: number): string {
+function circle(tag: string, name: string, longitude: number, latitude: number, radiusMeters: number): string {
   return (
-    `<WITHIN name="${escapeXml(name)}" shape="center" ` +
+    `<${tag} name="${escapeXml(name)}" shape="center" ` +
     `value="${longitude} ${latitude}" radius="${Math.round(radiusMeters)}m" />`
   );
 }
+
+/**
+ * Matches objects whose WGS 84 geometry field lies entirely within `radiusMeters` of the given point.
+ * For lines that only cross the circle, use `intersects`.
+ */
+export const within = (name: string, longitude: number, latitude: number, radiusMeters: number) =>
+  circle('WITHIN', name, longitude, latitude, radiusMeters);
+
+/**
+ * Matches objects whose WGS 84 geometry field has any part within `radiusMeters` of the given point.
+ * Large circles can also match slightly outside (up to 2 km seen at 200 km), so re-check the distance.
+ */
+export const intersects = (name: string, longitude: number, latitude: number, radiusMeters: number) =>
+  circle('INTERSECTS', name, longitude, latitude, radiusMeters);
 
 function combine(tag: 'AND' | 'OR', parts: Array<string | undefined>): string {
   const present = parts.filter((part): part is string => Boolean(part));
