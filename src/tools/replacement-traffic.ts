@@ -70,8 +70,8 @@ export function listOf<T>(value: RawList<string, T> | undefined, key: string): T
 const time = (value: string | undefined) => (value ? Date.parse(value) : NaN);
 
 /** Last row first, so the value shown is the one for boarding. */
-function lastDefined<K extends keyof RawReplacementStop>(rows: RawReplacementStop[], key: K): RawReplacementStop[K] {
-  return [...rows].reverse().find((row) => row[key] !== undefined)?.[key];
+function lastWith(rows: RawReplacementStop[], test: (row: RawReplacementStop) => unknown): RawReplacementStop | undefined {
+  return [...rows].reverse().find(test);
 }
 
 /** Same place: equal signatures or, when neither row has one, equal stop descriptions; never with different StopIds. */
@@ -85,13 +85,14 @@ function isSamePlace(a: RawReplacementStop, b: RawReplacementStop): boolean {
 }
 
 /** Merges the rows of one visit: arrival times come from the first row, departure times from the last. */
-function mergeRows(rows: RawReplacementStop[]): RawReplacementStop {
+function mergeRows(rows: RawReplacementStop[], isLastVisit: boolean): RawReplacementStop {
   if (rows.length === 1) return rows[0];
   const arrival = rows.find((r) => r.PlannedArrivalTime || r.ExpectedArrivalTime || r.VehicleStopArrival);
-  const departure = [...rows].reverse().find((r) => r.PlannedDepartureTime || r.ExpectedDepartureTime || r.VehicleStopDeparture);
+  const departure = lastWith(rows, (r) => r.PlannedDepartureTime || r.ExpectedDepartureTime || r.VehicleStopDeparture);
   // Each row has one planned time in practice (arrival = departure), and the API then gives the departure row's
-  // estimate as ExpectedArrivalTime.
+  // estimate as ExpectedArrivalTime. Nothing departs from the last stop, so there it must not hide the arrival delay.
   const departureEstimate =
+    !isLastVisit &&
     departure && departure !== arrival && departure.PlannedArrivalTime === departure.PlannedDepartureTime
       ? departure.ExpectedArrivalTime
       : undefined;
@@ -99,16 +100,16 @@ function mergeRows(rows: RawReplacementStop[]): RawReplacementStop {
   const disembarkingOnly = rows.map((r) => r.DisembarkingOnly);
   return {
     ...rows[0],
-    AdvertisedDestination: lastDefined(rows, 'AdvertisedDestination'),
-    StopDescription: lastDefined(rows, 'StopDescription'),
-    StopPosition: lastDefined(rows, 'StopPosition'),
+    AdvertisedDestination: lastWith(rows, (r) => r.AdvertisedDestination?.trim())?.AdvertisedDestination,
+    StopDescription: lastWith(rows, (r) => r.StopDescription?.trim())?.StopDescription,
+    StopPosition: lastWith(rows, (r) => r.StopPosition?.Location)?.StopPosition,
     PlannedArrivalTime: arrival?.PlannedArrivalTime,
     ExpectedArrivalTime: arrival?.ExpectedArrivalTime,
-    VehicleStopArrival: rows.find((r) => r.VehicleStopArrival)?.VehicleStopArrival,
+    VehicleStopArrival: arrival?.VehicleStopArrival,
     PlannedDepartureTime: departure?.PlannedDepartureTime,
     ExpectedDepartureTime: departure?.ExpectedDepartureTime ?? departureEstimate,
     // Only the last row's: a departure on an earlier row does not mean the vehicle has left for the next stop.
-    VehicleStopDeparture: departure?.VehicleStopDeparture,
+    VehicleStopDeparture: rows.at(-1)?.VehicleStopDeparture,
     // Boarding is possible if any of the rows allows it.
     DisembarkingOnly: disembarkingOnly.includes(false) ? false : disembarkingOnly.every(Boolean) || undefined,
     TravellerNote: notes.join('\n') || undefined,
@@ -121,10 +122,10 @@ function mergeConsecutiveStops(stops: RawReplacementStop[]): RawReplacementStop[
   const visits: RawReplacementStop[][] = [];
   for (const stop of stops) {
     const visit = visits.at(-1);
-    if (visit && isSamePlace(visit[visit.length - 1], stop)) visit.push(stop);
+    if (visit?.every((row) => isSamePlace(row, stop))) visit.push(stop);
     else visits.push([stop]);
   }
-  return visits.map(mergeRows);
+  return visits.map((rows, index) => mergeRows(rows, index === visits.length - 1));
 }
 
 function minutesBetween(planned: string | undefined, actual: string | undefined): number | undefined {

@@ -697,21 +697,43 @@ describe('getReplacementTrafficTool', () => {
     it('uses the departure row for the delay before departure', () => {
       const trip = tripOf(
         row(1, '18:36', { PlaceSignature: 'Str', VehicleStopArrival: at('18:39') }),
-        row(2, '18:51', { PlaceSignature: 'Str', ExpectedArrivalTime: at('18:57') })
+        row(2, '18:51', { PlaceSignature: 'Str', ExpectedArrivalTime: at('18:57') }),
+        row(3, '19:30', { PlaceSignature: 'Lu' })
       );
 
       expect(trip.stops[0]).toMatchObject({ delayMinutes: 6, delayBasis: 'estimated' });
       expect(trip.departureTime).toBe(at('18:57'));
     });
 
-    it('keeps an actual arrival from the second row but not an actual departure from the first', () => {
+    it('does not take actual times from the wrong row', () => {
       const trip = tripOf(
         row(1, '18:36', { PlaceSignature: 'Str', VehicleStopDeparture: at('18:40') }),
         row(2, '18:51', { PlaceSignature: 'Str', VehicleStopArrival: at('18:45') })
       );
 
-      expect(trip.stops[0].actualArrival).toBe(at('18:45'));
+      expect(trip.stops[0].actualArrival).toBeUndefined();
       expect(trip.stops[0].actualDeparture).toBeUndefined();
+      expect(trip.stops[0].delayBasis).toBe('none');
+    });
+
+    it('reports the arrival delay at the end of a trip', () => {
+      const trip = tripOf(
+        row(1, '08:00', { PlaceSignature: 'G' }),
+        row(2, '09:19', { PlaceSignature: 'Lu', VehicleStopArrival: at('09:25') }),
+        row(3, '09:34', { PlaceSignature: 'Lu', ExpectedArrivalTime: at('09:34') })
+      );
+
+      expect(trip.stops[1]).toMatchObject({ delayMinutes: 6, delayBasis: 'actual' });
+    });
+
+    it('keeps rows with different StopIds apart when a row without one is between them', () => {
+      const trip = tripOf(
+        row(1, '10:00', { PlaceSignature: 'G', StopId: 'A', StopDescription: 'Läge A' }),
+        row(2, '10:05', { PlaceSignature: 'G', StopDescription: ' ' }),
+        row(3, '10:10', { PlaceSignature: 'G', StopId: 'B', StopDescription: 'Läge B' })
+      );
+
+      expect(trip.stops.map((s) => s.stopDescription)).toEqual(['Läge A', 'Läge B']);
     });
 
     it('drops a vehicle that has left even if its expected arrival is later', async () => {
