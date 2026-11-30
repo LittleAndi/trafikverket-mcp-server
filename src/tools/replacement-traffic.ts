@@ -50,7 +50,8 @@ export type GetReplacementTrafficInput = z.infer<typeof getReplacementTrafficSch
 
 /**
  * Namespace and schema version for ReplacementTraffic, from the live schema catalogue. The query is written from
- * the v1 XSD; only the PlannedDepartureTime and PlaceSignature filter paths are verified against the live API (check https://data.trafikverket.se/apb/prod/schema?endpoint= if it starts failing).
+ * the v1 XSD and all its filter paths are verified against the live API (check
+ * https://data.trafikverket.se/apb/prod/schema?endpoint= if it starts failing).
  */
 export const REPLACEMENT_TRAFFIC_NAMESPACE = 'JBS';
 export const REPLACEMENT_TRAFFIC_SCHEMA_VERSION = '1.0';

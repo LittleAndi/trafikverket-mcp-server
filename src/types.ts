@@ -238,6 +238,7 @@ export interface RawReplacementStop {
   VehicleStopArrival?: string;
   /** Actual departure time. */
   VehicleStopDeparture?: string;
+  /** Never sent by the only live source (Nobina TRIP, checked 2026-11-30). */
   ConnectingStops?: RawList<'ConnectingStop', { PlaceSignature?: string; StopId?: string }>;
 }
 
@@ -251,6 +252,7 @@ export interface RawReplacementTraffic {
   VehicleMode?: string;
   /** NeTEx status: planned, ordered, confirmed, running, finished or canceled. */
   Status?: string;
+  /** Never sent by the only live source (Nobina TRIP, checked 2026-11-30). */
   WheelChair?: boolean;
   Toilet?: boolean;
   Stops?: RawList<'Stop', RawReplacementStop>;
