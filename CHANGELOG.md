@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.1](https://github.com/LittleAndi/trafikverket-mcp-server/compare/trafikverket-mcp-server-v1.4.0...trafikverket-mcp-server-v1.4.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* apply limit after sorting and radius per deviation in get_road_situations ([#18](https://github.com/LittleAndi/trafikverket-mcp-server/issues/18), [#19](https://github.com/LittleAndi/trafikverket-mcp-server/issues/19)) ([#36](https://github.com/LittleAndi/trafikverket-mcp-server/issues/36)) ([c648406](https://github.com/LittleAndi/trafikverket-mcp-server/commit/c6484063e4ad0d84dcfeddb441f76dfa1622d483))
+* find road stretches that cross the search circle in get_road_situations ([#37](https://github.com/LittleAndi/trafikverket-mcp-server/issues/37)) ([#40](https://github.com/LittleAndi/trafikverket-mcp-server/issues/40)) ([ae4264c](https://github.com/LittleAndi/trafikverket-mcp-server/commit/ae4264c13adac9889c0851ee65f85d62553b83e0))
+* handle ended events and empty public messages in get_train_messages ([#22](https://github.com/LittleAndi/trafikverket-mcp-server/issues/22), [#23](https://github.com/LittleAndi/trafikverket-mcp-server/issues/23)) ([#28](https://github.com/LittleAndi/trafikverket-mcp-server/issues/28)) ([5f7e875](https://github.com/LittleAndi/trafikverket-mcp-server/commit/5f7e8752055d32c2cf72d13648546eb93bf79dd8))
+* leave out ended impacts from affectedLocations in get_train_messages ([#31](https://github.com/LittleAndi/trafikverket-mcp-server/issues/31)) ([#41](https://github.com/LittleAndi/trafikverket-mcp-server/issues/41)) ([17939c3](https://github.com/LittleAndi/trafikverket-mcp-server/commit/17939c3e0473839ede530ff8f7775c5258029173))
+* merge consecutive replacement stops and add delayBasis ([#25](https://github.com/LittleAndi/trafikverket-mcp-server/issues/25), [#17](https://github.com/LittleAndi/trafikverket-mcp-server/issues/17)) ([#29](https://github.com/LittleAndi/trafikverket-mcp-server/issues/29)) ([696add1](https://github.com/LittleAndi/trafikverket-mcp-server/commit/696add15bafcb2bc125a3adf68226ce99c26aff5))
+* stop promising unreported fields in get_replacement_traffic ([#24](https://github.com/LittleAndi/trafikverket-mcp-server/issues/24)) ([#42](https://github.com/LittleAndi/trafikverket-mcp-server/issues/42)) ([3850806](https://github.com/LittleAndi/trafikverket-mcp-server/commit/3850806ebcb7fcd59176e63e6d66351c18deb4f4))
+* use arrival times for departure and delay in get_replacement_traffic ([#34](https://github.com/LittleAndi/trafikverket-mcp-server/issues/34), [#43](https://github.com/LittleAndi/trafikverket-mcp-server/issues/43), [#44](https://github.com/LittleAndi/trafikverket-mcp-server/issues/44)) ([#46](https://github.com/LittleAndi/trafikverket-mcp-server/issues/46)) ([9f8ec0e](https://github.com/LittleAndi/trafikverket-mcp-server/commit/9f8ec0ed735a0627e0c80698c1c0fc3ff7b9e702))
+
 ## [1.4.0](https://github.com/LittleAndi/trafikverket-mcp-server/compare/trafikverket-mcp-server-v1.3.1...trafikverket-mcp-server-v1.4.0) (2026-11-28)
 
 
