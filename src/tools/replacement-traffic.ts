@@ -111,7 +111,9 @@ function mergeRows(rows: RawReplacementStop[], isLastVisit: boolean): RawReplace
     StopDescription: lastWith(rows, (r) => r.StopDescription?.trim())?.StopDescription,
     StopPosition: lastWith(rows, (r) => r.StopPosition?.Location)?.StopPosition,
     PlannedArrivalTime: arrival?.PlannedArrivalTime,
-    ExpectedArrivalTime: arrival?.ExpectedArrivalTime,
+    // Out of date once the vehicle is known to be at the stop, which the departure row can show.
+    ExpectedArrivalTime:
+      !isLastVisit && departure !== arrival && departure?.VehicleStopArrival ? undefined : arrival?.ExpectedArrivalTime,
     VehicleStopArrival: arrival?.VehicleStopArrival,
     PlannedDepartureTime: departure?.PlannedDepartureTime,
     ExpectedDepartureTime: departure?.ExpectedDepartureTime ?? departureEstimate,
@@ -188,7 +190,6 @@ function visitPeriod(stop: ReplacementStop): { start: number; end: number } {
  */
 function delay(stop: StopTimes, last: boolean): Pick<ReplacementStop, 'delayMinutes' | 'delayBasis'> {
   const best = bestDeparture(stop);
-  // At the last stop the departure is only a fallback for an unknown arrival delay.
   const departure: Array<[string | undefined, string | undefined, DelayBasis]> = last
     ? [
         [stop.plannedDeparture, stop.actualDeparture, 'actual'],
@@ -200,7 +201,9 @@ function delay(stop: StopTimes, last: boolean): Pick<ReplacementStop, 'delayMinu
   ];
   // Before the last stop, an early arrival is not an early departure.
   const useArrival = last || (!stop.plannedDeparture && !isLater(stop.plannedArrival, arrival[0][1]));
-  for (const [planned, known, delayBasis] of useArrival ? [...arrival, ...departure] : departure) {
+  // At the last stop the arrival comes first, but a known departure beats an estimated arrival.
+  const candidates = !useArrival ? departure : stop.actualArrival ? [...arrival, ...departure] : [departure[0], ...arrival, ...departure];
+  for (const [planned, known, delayBasis] of candidates) {
     const delayMinutes = minutesBetween(planned, known);
     if (delayMinutes === undefined) continue;
     if (delayBasis === 'estimated' && time(planned) === time(known)) continue;

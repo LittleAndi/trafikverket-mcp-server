@@ -1002,6 +1002,26 @@ describe('getReplacementTrafficTool', () => {
       expect(trip.stops[0]).toMatchObject({ delayMinutes, delayBasis });
     });
 
+    it('drops an arrival estimate when the departure row shows that the vehicle has arrived', () => {
+      const trip = tripOf(
+        row(1, '20:20', { PlaceSignature: 'G', ExpectedArrivalTime: at('20:50') }),
+        row(2, '20:35', { PlaceSignature: 'G', VehicleStopArrival: at('20:30') }),
+        lund
+      );
+
+      expect(trip.departureTime).toBe(at('20:35'));
+      expect(trip.stops[0]).toMatchObject({ delayMinutes: null, delayBasis: 'none' });
+    });
+
+    it('prefers a known departure over an estimated arrival at the last stop', () => {
+      const trip = tripOf(
+        row(1, '20:20', { PlaceSignature: 'G' }),
+        row(2, '21:00', { PlaceSignature: 'Lu', ExpectedArrivalTime: at('21:10'), VehicleStopDeparture: at('21:02') })
+      );
+
+      expect(trip.stops[1]).toMatchObject({ delayMinutes: 2, delayBasis: 'actual' });
+    });
+
     it('prefers the arrival delay over the departure at the last stop', () => {
       const trip = tripOf(
         row(1, '20:20', { PlaceSignature: 'G' }),
