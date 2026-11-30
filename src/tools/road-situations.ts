@@ -10,7 +10,7 @@ import {
   type LatLon,
 } from '../geo.js';
 import { TrafikverketClientError } from '../errors.js';
-import { and, eq, or, queryTrafikinfo, within } from '../trafikverket-client.js';
+import { and, eq, intersects, or, queryTrafikinfo, within } from '../trafikverket-client.js';
 import type { RawDeviation, RawSituation, RoadSituation } from '../types.js';
 
 export const getRoadSituationsSchema = z.object({
@@ -63,7 +63,8 @@ function deviationDistanceKm(deviation: RawDeviation, origin: LatLon): number | 
 }
 
 /**
- * WITHIN selects a whole situation when any of its deviations is near, so each deviation's own distance is checked.
+ * The query selects a whole situation when any of its deviations is near, and INTERSECTS can match lines slightly
+ * outside a large circle, so each deviation's own distance is checked.
  * Deviations without geometry (detour notes in live data) follow the situation: kept when a sibling still in force
  * is in range. Geometry in an unknown format is kept too, since the API may have matched on it.
  */
@@ -138,7 +139,8 @@ export async function getRoadSituationsTool(input: GetRoadSituationsInput) {
       origin
         ? or(
             within('Deviation.Geometry.Point.WGS84', origin.longitude, origin.latitude, radiusMeters),
-            within('Deviation.Geometry.Line.WGS84', origin.longitude, origin.latitude, radiusMeters)
+            // WITHIN would miss stretches that only cross the circle, and NEAR cannot be combined with other operators.
+            intersects('Deviation.Geometry.Line.WGS84', origin.longitude, origin.latitude, radiusMeters)
           )
         : undefined
     ),
