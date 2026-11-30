@@ -444,6 +444,16 @@ describe('getRoadSituationsTool', () => {
       expect(found[1].distanceKm).toBeUndefined();
 
       expect(await run([detour, { Id: 'far', Geometry: point('POINT (12.0 57.7)') }])).toEqual([]);
+      // A sibling that has ended does not count.
+      const ended = { Id: 'ended', EndTime: '2020-01-01T00:00:00.000+01:00', Geometry: point('POINT (12.0 57.55)') };
+      expect(await run([detour, ended])).toEqual([]);
+    });
+
+    it('keeps deviations whose geometry cannot be parsed, without a distance', async () => {
+      const found = await run([
+        { Id: 'multi', Geometry: { Line: { WGS84: 'MULTILINESTRING ((12 57.5, 12.1 57.5), (12.2 57.5, 12.3 57.5))' } } },
+      ]);
+      expect(found.map((s) => [s.id, s.distanceKm])).toEqual([['multi', undefined]]);
     });
   });
 

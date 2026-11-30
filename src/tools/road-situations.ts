@@ -45,6 +45,12 @@ export const getRoadSituationsSchema = z.object({
 
 export type GetRoadSituationsInput = z.infer<typeof getRoadSituationsSchema>;
 
+function isInForce(deviation: { endTime?: string; validUntilFurtherNotice?: boolean }, now: number): boolean {
+  return (
+    deviation.validUntilFurtherNotice === true || !deviation.endTime || Date.parse(deviation.endTime) > now
+  );
+}
+
 /** Distance from origin to the nearest part of the deviation's point or line; undefined when it has no usable geometry. */
 function deviationDistanceKm(deviation: RawDeviation, origin: LatLon): number | undefined {
   const point = parseWgs84Point(deviation.Geometry?.Point?.WGS84);
@@ -58,12 +64,21 @@ function deviationDistanceKm(deviation: RawDeviation, origin: LatLon): number | 
 
 /**
  * WITHIN selects a whole situation when any of its deviations is near, so each deviation's own distance is checked.
- * Deviations without geometry (detour notes in live data) follow the situation: kept when a sibling is in range.
+ * Deviations without geometry (detour notes in live data) follow the situation: kept when a sibling still in force
+ * is in range. Geometry in an unknown format is kept too, since the API may have matched on it.
  */
-function deviationsInRange(deviations: RawDeviation[], origin: LatLon, radiusKm: number) {
+function deviationsInRange(deviations: RawDeviation[], origin: LatLon, radiusKm: number, now: number) {
   const measured = deviations.map((deviation) => ({ deviation, distance: deviationDistanceKm(deviation, origin) }));
-  const anyInRange = measured.some(({ distance }) => distance !== undefined && distance <= radiusKm);
-  return measured.filter(({ distance }) => (distance === undefined ? anyInRange : distance <= radiusKm));
+  const anyInRange = measured.some(
+    ({ deviation: d, distance }) =>
+      distance !== undefined &&
+      distance <= radiusKm &&
+      isInForce({ endTime: d.EndTime, validUntilFurtherNotice: d.ValidUntilFurtherNotice }, now)
+  );
+  return measured.filter(({ deviation: { Geometry }, distance }) => {
+    if (distance !== undefined) return distance <= radiusKm;
+    return anyInRange || Boolean(Geometry?.Point?.WGS84 || Geometry?.Line?.WGS84);
+  });
 }
 
 export function toRoadSituation(
@@ -137,14 +152,14 @@ export async function getRoadSituationsTool(input: GetRoadSituationsInput) {
     .flatMap((situation) => {
       const deviations = situation.Deviation ?? [];
       const inRange: Array<{ deviation: RawDeviation; distance?: number }> = origin
-        ? deviationsInRange(deviations, origin, input.radiusKm)
+        ? deviationsInRange(deviations, origin, input.radiusKm, now)
         : deviations.map((deviation) => ({ deviation }));
       return inRange.map(({ deviation, distance }) => toRoadSituation(deviation, situation.Id, distance));
     })
     // A situation can carry several deviations; keep only those matching the requested filters and still in force.
     .filter((s) => county === undefined || s.counties.includes(county))
     .filter((s) => !input.messageType || s.messageType === input.messageType)
-    .filter((s) => s.validUntilFurtherNotice === true || !s.endTime || Date.parse(s.endTime) > now)
+    .filter((s) => isInForce(s, now))
     .sort(
       (a, b) =>
         (b.severityCode ?? 0) - (a.severityCode ?? 0) ||
