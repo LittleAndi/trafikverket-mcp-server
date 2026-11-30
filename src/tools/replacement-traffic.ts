@@ -74,14 +74,14 @@ function lastDefined<K extends keyof RawReplacementStop>(rows: RawReplacementSto
   return [...rows].reverse().find((row) => row[key] !== undefined)?.[key];
 }
 
-/** Same place: equal signatures or, when neither row has one, equal stop descriptions (and no conflicting StopId). */
+/** Same place: equal signatures or, when neither row has one, equal stop descriptions; never with different StopIds. */
 function isSamePlace(a: RawReplacementStop, b: RawReplacementStop): boolean {
+  if (a.StopId && b.StopId && a.StopId !== b.StopId) return false;
   if (a.PlaceSignature || b.PlaceSignature) {
     return a.PlaceSignature?.toLowerCase() === b.PlaceSignature?.toLowerCase();
   }
   const description = a.StopDescription?.trim();
-  if (!description || description !== b.StopDescription?.trim()) return false;
-  return !a.StopId || !b.StopId || a.StopId === b.StopId;
+  return Boolean(description) && description === b.StopDescription?.trim();
 }
 
 /** Merges the rows of one visit: arrival times come from the first row, departure times from the last. */
@@ -104,9 +104,10 @@ function mergeRows(rows: RawReplacementStop[]): RawReplacementStop {
     StopPosition: lastDefined(rows, 'StopPosition'),
     PlannedArrivalTime: arrival?.PlannedArrivalTime,
     ExpectedArrivalTime: arrival?.ExpectedArrivalTime,
-    VehicleStopArrival: arrival?.VehicleStopArrival,
+    VehicleStopArrival: rows.find((r) => r.VehicleStopArrival)?.VehicleStopArrival,
     PlannedDepartureTime: departure?.PlannedDepartureTime,
     ExpectedDepartureTime: departure?.ExpectedDepartureTime ?? departureEstimate,
+    // Only the last row's: a departure on an earlier row does not mean the vehicle has left for the next stop.
     VehicleStopDeparture: departure?.VehicleStopDeparture,
     // Boarding is possible if any of the rows allows it.
     DisembarkingOnly: disembarkingOnly.includes(false) ? false : disembarkingOnly.every(Boolean) || undefined,
@@ -150,11 +151,11 @@ function visitPeriod(stop: ReplacementStop): { start: number; end: number } {
   const departure = time(stopTime(stop));
   if (Number.isNaN(arrival)) return { start: departure, end: departure };
   if (Number.isNaN(departure)) return { start: arrival, end: arrival };
-  // A late arrival can pass a departure time that has not been updated.
-  return { start: Math.min(arrival, departure), end: Math.max(arrival, departure) };
+  // A late arrival can pass a departure time that has not been updated, but not a known departure.
+  return { start: Math.min(arrival, departure), end: stop.actualDeparture ? departure : Math.max(arrival, departure) };
 }
 
-/** Delay at departure, or at arrival when there is none, with the kind of time it was computed from. */
+/** Delay at departure, or at arrival when the departure delay is unknown, with the kind of time it was computed from. */
 function delay(raw: RawReplacementStop): Pick<ReplacementStop, 'delayMinutes' | 'delayBasis'> {
   const candidates: Array<[string | undefined, string | undefined, DelayBasis]> = [
     [raw.PlannedDepartureTime, raw.VehicleStopDeparture ?? raw.ExpectedDepartureTime, raw.VehicleStopDeparture ? 'actual' : 'estimated'],

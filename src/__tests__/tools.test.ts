@@ -704,6 +704,34 @@ describe('getReplacementTrafficTool', () => {
       expect(trip.departureTime).toBe(at('18:57'));
     });
 
+    it('keeps an actual arrival from the second row but not an actual departure from the first', () => {
+      const trip = tripOf(
+        row(1, '18:36', { PlaceSignature: 'Str', VehicleStopDeparture: at('18:40') }),
+        row(2, '18:51', { PlaceSignature: 'Str', VehicleStopArrival: at('18:45') })
+      );
+
+      expect(trip.stops[0].actualArrival).toBe(at('18:45'));
+      expect(trip.stops[0].actualDeparture).toBeUndefined();
+    });
+
+    it('drops a vehicle that has left even if its expected arrival is later', async () => {
+      mockTrafikinfo({
+        TrainStation: stationsFixture,
+        ReplacementTraffic: [
+          {
+            Id: 'T',
+            Stops: {
+              Stop: [row(1, '20:20', { PlaceSignature: 'Lu', ExpectedArrivalTime: at('20:50'), VehicleStopDeparture: at('20:30') })],
+            },
+          },
+        ],
+      });
+
+      const result = await getReplacementTrafficTool(getReplacementTrafficSchema.parse({ station: 'Lund C' }));
+
+      expect(result.count).toBe(0);
+    });
+
     it('merges rows at the end of a trip', () => {
       const trip = tripOf(
         row(1, '08:00', { PlaceSignature: 'G' }),
@@ -749,7 +777,8 @@ describe('getReplacementTrafficTool', () => {
       ['no signature or description', {}, {}],
       ['different signatures', { PlaceSignature: 'G', StopDescription: 'X' }, { PlaceSignature: 'Gs', StopDescription: 'X' }],
       ['a signature on one row only', { PlaceSignature: 'G', StopDescription: 'X' }, { StopDescription: 'X' }],
-      ['different StopIds', { StopDescription: 'Stationen', StopId: 'A' }, { StopDescription: 'Stationen', StopId: 'B' }],
+      ['the same signature but different StopIds', { PlaceSignature: 'G', StopId: 'A' }, { PlaceSignature: 'G', StopId: 'B' }],
+      ['the same description but different StopIds', { StopDescription: 'Stationen', StopId: 'A' }, { StopDescription: 'Stationen', StopId: 'B' }],
     ])('does not merge rows with %s', (_label, a, b) => {
       expect(tripOf(row(1, '10:00', a), row(2, '10:10', b)).stops).toHaveLength(2);
     });
