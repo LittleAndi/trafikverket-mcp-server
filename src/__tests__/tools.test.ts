@@ -1130,7 +1130,6 @@ describe('getReplacementTrafficTool', () => {
       const names = new Map<string, string>();
 
       expect(raw.Toilet).toBe(false);
-      expect(toReplacementTrip(raw, names)).not.toHaveProperty('toilet', false);
       expect(toReplacementTrip(raw, names).toilet).toBeUndefined();
       expect(toReplacementTrip({ ...raw, Toilet: true }, names).toilet).toBe(true);
       expect(toReplacementTrip({ ...raw, Toilet: undefined }, names).toilet).toBeUndefined();

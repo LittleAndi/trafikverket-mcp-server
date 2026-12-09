@@ -269,7 +269,7 @@ export function toReplacementTrip(
     vehicleIdentifier: raw.VehicleIdentifier,
     status: raw.Status,
     wheelchairAccessible: raw.WheelChair,
-    // The live source sends false on every trip, so only true is reported (#45).
+    // The live source has so far sent false on every trip, which may be a default, so only true is reported (#45).
     toilet: raw.Toilet === true ? true : undefined,
     replacesTrains: listOf(raw.ReplacesTrains, 'ReplacesTrain').map((t) => ({
       train: t.AdvertisedTrainIdent,
