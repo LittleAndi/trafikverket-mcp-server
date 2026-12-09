@@ -696,6 +696,8 @@ describe('getReplacementTrafficTool', () => {
 
     expect(result.trips.map((t) => t.id)).toEqual(['VT-2026-11-02-1043', 'ST-1045']);
     const [bus, taxi] = result.trips;
+    // The fixture's Toilet false is not reported (#45).
+    expect(bus.toilet).toBeUndefined();
     expect(bus).toMatchObject({
       source: 'Vasttrafik',
       description: 'Ersättningsbuss för tåg 1043',
@@ -703,7 +705,6 @@ describe('getReplacementTrafficTool', () => {
       vehicleIdentifier: 'ABC123',
       status: 'running',
       wheelchairAccessible: true,
-      toilet: false,
       replacesTrains: [{ train: '1043', departureDate: '2026-11-02', product: 'Västtågen' }],
       from: 'Göteborg C',
       to: 'Lund C',
@@ -1124,12 +1125,22 @@ describe('getReplacementTrafficTool', () => {
         new Map([['Str', 'Storlien']])
       );
 
+    it('reports toilet only when the source says true', () => {
+      const raw = replacementTrafficLive.find((t) => t.Id === '1983487') as RawReplacementTraffic;
+      const names = new Map<string, string>();
+
+      expect(raw.Toilet).toBe(false);
+      expect(toReplacementTrip(raw, names)).not.toHaveProperty('toilet', false);
+      expect(toReplacementTrip(raw, names).toilet).toBeUndefined();
+      expect(toReplacementTrip({ ...raw, Toilet: true }, names).toilet).toBe(true);
+      expect(toReplacementTrip({ ...raw, Toilet: undefined }, names).toilet).toBeUndefined();
+    });
+
     it('shapes a finished trip with expected and actual times', () => {
       const finished = trip('1983487');
 
       expect(finished).toMatchObject({
         status: 'finished',
-        toilet: false,
         replacesTrains: [{ train: '7517', departureDate: '2026-11-27' }],
         from: 'Storlien',
         to: 'Åre',
