@@ -206,7 +206,9 @@ server.registerTool(
       `"actual" without actualDeparture does not mean that it has left. Consecutive source rows for the same place are merged into one stop. wheelchairAccessible is left out and connectsTo is empty when the operator does not report ` +
       `them, which is usual: that means unknown, not inaccessible or without connections. toilet is left out unless ` +
       `the operator reports one (the live source has so far sent false on every trip, so false is not reported): a missing toilet means unknown, not that there is none, and status running can be out of date. Filter by station ` +
-      `(name or signature; the stop there is returned as atStation), by replaced train number, and/or by the ` +
+      `(name or signature; the stop there is returned as atStation). Stops off the railway have no signature; they get ` +
+      `nearestStation (the closest advertised station within 5 km, in a straight line, not necessarily the one the bus ` +
+      `replaces), and the station filter also matches it. Filter also by replaced train number, and/or by the ` +
       `replaced train's departure date; otherwise trips from minutesBack before now to hoursAhead after now. ` +
       `Operators report this voluntarily, so not every replacement is listed: use get_train_announcements to ` +
       `see which trains are cancelled and get_train_messages for the disruption behind them. ` +
