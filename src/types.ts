@@ -449,7 +449,8 @@ export interface ReplacementTrip {
   vehicleIdentifier?: string;
   status?: string;
   wheelchairAccessible?: boolean;
-  toilet?: boolean;
+  /** Only ever true: the live source has so far sent false on every trip, so false is left out as it may just be a default. */
+  toilet?: true;
   replacesTrains: Array<{ train?: string; departureDate?: string; product?: string }>;
   from?: string;
   to?: string;
