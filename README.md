@@ -170,13 +170,15 @@ Live departures or arrivals at one station. Accepts a station name or a location
 |-------------|--------|----------|--------------|-------------------------------------------------------------|
 | station     | string | Yes      | -            | Station name or location signature                          |
 | direction   | string | No       | `departures` | `departures` or `arrivals`                                  |
-| minutesBack | number | No       | 15           | 0-120, minutes before now to include                        |
+| minutesBack | number | No       | 15           | 0-120, minutes before now to include (see below)            |
 | hoursAhead  | number | No       | 2            | 0.25-12, hours after now to include                         |
 | limit       | number | No       | 25           | 1-100                                                       |
 
 Returns per train: train number, operator, product, origin and destination names, track, advertised/estimated/actual time, `estimatedTimeIsPreliminary`, `delayMinutes` (positive = late), `delayBasis`, `canceled`, deviation notes, other information and `lastUpdated`.
 
 `delayBasis` says what the delay is computed from: `actual`, `estimated`, `preliminary` (a preliminary estimate) or `none`. With `none`, `delayMinutes` is `null`: the delay is unknown, which is not the same as on time.
+
+`window` is the advertised-time window from `minutesBack` before now to `hoursAhead` after now. A train advertised up to 24 hours before `window.from` is also included when it has not left yet and its estimated time is at or after `window.from` (even if after `window.to`), or when it left at or after `window.from`, so a delayed train stays listed. Trains are listed by the best known time (actual, then estimated, then advertised), and `limit` applies to the merged list. The delayed trains are fetched with a separate query and limit (latest advertised first), so they cannot crowd out the trains advertised in the window. When more trains are advertised in the window than `limit`, the list ends at the last one fetched, since a later one could come before a delayed train, so it can be shorter than `limit`.
 
 ### get_train_positions
 

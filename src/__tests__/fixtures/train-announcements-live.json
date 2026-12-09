@@ -1,0 +1,324 @@
+[
+  {
+    "ActivityId": "1500adde-0c5d-f98d-08df-49e2125f8ee9",
+    "ActivityType": "Ankomst",
+    "Advertised": true,
+    "AdvertisedTimeAtLocation": "2026-12-08T22:36:00.000+01:00",
+    "AdvertisedTrainIdent": "548",
+    "Canceled": false,
+    "Deleted": false,
+    "DepartureDateOTN": "2026-12-08T00:00:00.000+01:00",
+    "Deviation": [
+      {
+        "Code": "ANA055",
+        "Description": "Spårändrat"
+      },
+      {
+        "Code": "ANA061",
+        "Description": "Tillbud"
+      }
+    ],
+    "EstimatedTimeAtLocation": "2026-12-08T23:23:00.000+01:00",
+    "EstimatedTimeIsPreliminary": false,
+    "FromLocation": [
+      {
+        "LocationName": "Mc",
+        "Priority": 1,
+        "Order": 0
+      }
+    ],
+    "InformationOwner": "SJ",
+    "LocationDateTimeOTN": "2026-12-08T22:36:00.000+01:00",
+    "LocationSignature": "Cst",
+    "MobileWebLink": "http://www.sj.se",
+    "NewEquipment": 0,
+    "Operator": "SJ",
+    "OperationalTrainNumber": "548",
+    "OperationalTransportIdentifiers": [
+      {
+        "ObjectType": "TR",
+        "Company": "1174",
+        "Core": "---------548",
+        "Variant": "01",
+        "TimetableYear": 2026,
+        "StartDate": "2026-12-08"
+      },
+      {
+        "ObjectType": "PR",
+        "Company": "1174",
+        "Core": "------548*01",
+        "Variant": "01",
+        "TimetableYear": 2026,
+        "StartDate": "2026-12-08"
+      },
+      {
+        "ObjectType": "PA",
+        "Company": "0074",
+        "Core": "--------7173",
+        "Variant": "1K",
+        "TimetableYear": 2026,
+        "StartDate": "2026-12-08"
+      }
+    ],
+    "OtherInformation": [
+      {
+        "Code": "ONA080",
+        "Description": "Ingen påstigning."
+      }
+    ],
+    "PlannedEstimatedTimeAtLocationIsValid": false,
+    "ProductInformation": [
+      {
+        "Code": "PNA026",
+        "Description": "SJ Snabbtåg"
+      }
+    ],
+    "ScheduledDepartureDateTime": "2026-12-08T00:00:00.000+01:00",
+    "TimeAtLocation": "2026-12-08T23:24:00.000+01:00",
+    "TimeAtLocationWithSeconds": "2026-12-08T23:24:26.000+01:00",
+    "ToLocation": [
+      {
+        "LocationName": "Cst",
+        "Priority": 1,
+        "Order": 0
+      }
+    ],
+    "TrackAtLocation": "19b",
+    "TrainOwner": "SJ",
+    "TypeOfTraffic": [
+      {
+        "Code": "YNA001",
+        "Description": "Tåg"
+      }
+    ],
+    "ViaFromLocation": [
+      {
+        "LocationName": "Lu",
+        "Priority": 2,
+        "Order": 0
+      },
+      {
+        "LocationName": "Hm",
+        "Priority": 3,
+        "Order": 1
+      },
+      {
+        "LocationName": "Lp",
+        "Priority": 1,
+        "Order": 2
+      },
+      {
+        "LocationName": "Nr",
+        "Priority": 4,
+        "Order": 3
+      }
+    ],
+    "WebLink": "http://www.sj.se",
+    "WebLinkName": "SJ",
+    "AdvertisedTrainReference": "548-TR-1174-548-20261208",
+    "ModifiedTime": "2026-12-08T22:24:09.064Z"
+  },
+  {
+    "ActivityId": "1500adde-0c5d-f98d-08df-49e21264538c",
+    "ActivityType": "Ankomst",
+    "Advertised": true,
+    "AdvertisedTimeAtLocation": "2026-12-08T23:36:00.000+01:00",
+    "AdvertisedTrainIdent": "550",
+    "Canceled": false,
+    "Deleted": false,
+    "DepartureDateOTN": "2026-12-08T00:00:00.000+01:00",
+    "Deviation": [
+      {
+        "Code": "ANA065",
+        "Description": "Sen tågvänd."
+      }
+    ],
+    "EstimatedTimeAtLocation": "2026-12-09T03:36:00.000+01:00",
+    "EstimatedTimeIsPreliminary": false,
+    "FromLocation": [
+      {
+        "LocationName": "Mc",
+        "Priority": 1,
+        "Order": 0
+      }
+    ],
+    "InformationOwner": "SJ",
+    "LocationDateTimeOTN": "2026-12-08T23:36:00.000+01:00",
+    "LocationSignature": "Cst",
+    "MobileWebLink": "http://www.sj.se",
+    "NewEquipment": 0,
+    "Operator": "SJ",
+    "OperationalTrainNumber": "550",
+    "OperationalTransportIdentifiers": [
+      {
+        "ObjectType": "TR",
+        "Company": "1174",
+        "Core": "---------550",
+        "Variant": "00",
+        "TimetableYear": 2026,
+        "StartDate": "2026-12-08"
+      },
+      {
+        "ObjectType": "PA",
+        "Company": "0074",
+        "Core": "--------8012",
+        "Variant": "9Y",
+        "TimetableYear": 2026,
+        "StartDate": "2026-12-08"
+      }
+    ],
+    "OtherInformation": [
+      {
+        "Code": "ONA080",
+        "Description": "Ingen påstigning."
+      }
+    ],
+    "PlannedEstimatedTimeAtLocationIsValid": false,
+    "ProductInformation": [
+      {
+        "Code": "PNA026",
+        "Description": "SJ Snabbtåg"
+      }
+    ],
+    "ScheduledDepartureDateTime": "2026-12-08T00:00:00.000+01:00",
+    "ToLocation": [
+      {
+        "LocationName": "Cst",
+        "Priority": 1,
+        "Order": 0
+      }
+    ],
+    "TrackAtLocation": "18b",
+    "TrainOwner": "SJ",
+    "TypeOfTraffic": [
+      {
+        "Code": "YNA001",
+        "Description": "Tåg"
+      }
+    ],
+    "ViaFromLocation": [
+      {
+        "LocationName": "Lu",
+        "Priority": 2,
+        "Order": 0
+      },
+      {
+        "LocationName": "Hm",
+        "Priority": 3,
+        "Order": 1
+      },
+      {
+        "LocationName": "Lp",
+        "Priority": 1,
+        "Order": 2
+      },
+      {
+        "LocationName": "Nr",
+        "Priority": 4,
+        "Order": 3
+      }
+    ],
+    "WebLink": "http://www.sj.se",
+    "WebLinkName": "SJ",
+    "AdvertisedTrainReference": "550-TR-1174-550-20261208",
+    "ModifiedTime": "2026-12-09T00:11:42.466Z"
+  },
+  {
+    "ActivityId": "1500adde-0c5d-f98d-08df-49e20626b567",
+    "ActivityType": "Ankomst",
+    "Advertised": true,
+    "AdvertisedTimeAtLocation": "2026-12-08T23:57:00.000+01:00",
+    "AdvertisedTrainIdent": "2052",
+    "Canceled": false,
+    "Deleted": false,
+    "DepartureDateOTN": "2026-12-08T00:00:00.000+01:00",
+    "EstimatedTimeAtLocation": "2026-12-09T00:08:00.000+01:00",
+    "EstimatedTimeIsPreliminary": false,
+    "FromLocation": [
+      {
+        "LocationName": "G",
+        "Priority": 1,
+        "Order": 0
+      }
+    ],
+    "InformationOwner": "VR",
+    "LocationDateTimeOTN": "2026-12-08T23:57:00.000+01:00",
+    "LocationSignature": "Cst",
+    "MobileWebLink": "http://www.vrresa.se/sv",
+    "NewEquipment": 0,
+    "Operator": "MTRX",
+    "OperationalTrainNumber": "2052",
+    "OperationalTransportIdentifiers": [
+      {
+        "ObjectType": "TR",
+        "Company": "3985",
+        "Core": "--------2052",
+        "Variant": "02",
+        "TimetableYear": 2026,
+        "StartDate": "2026-12-08"
+      },
+      {
+        "ObjectType": "PR",
+        "Company": "0074",
+        "Core": "----LTP46489",
+        "Variant": "00",
+        "TimetableYear": 2026,
+        "StartDate": "2026-12-08"
+      },
+      {
+        "ObjectType": "PA",
+        "Company": "0074",
+        "Core": "--------4158",
+        "Variant": "1Y",
+        "TimetableYear": 2026,
+        "StartDate": "2026-12-08"
+      }
+    ],
+    "PlannedEstimatedTimeAtLocationIsValid": false,
+    "ProductInformation": [
+      {
+        "Code": "PNA065",
+        "Description": "VR Snabbtåg"
+      }
+    ],
+    "ScheduledDepartureDateTime": "2026-12-08T00:00:00.000+01:00",
+    "TimeAtLocation": "2026-12-09T00:08:00.000+01:00",
+    "TimeAtLocationWithSeconds": "2026-12-09T00:08:38.000+01:00",
+    "ToLocation": [
+      {
+        "LocationName": "Cst",
+        "Priority": 1,
+        "Order": 0
+      }
+    ],
+    "TrackAtLocation": "16b",
+    "TrainOwner": "MTRX",
+    "TypeOfTraffic": [
+      {
+        "Code": "YNA001",
+        "Description": "Tåg"
+      }
+    ],
+    "ViaFromLocation": [
+      {
+        "LocationName": "A",
+        "Priority": 3,
+        "Order": 0
+      },
+      {
+        "LocationName": "Hrc",
+        "Priority": 2,
+        "Order": 1
+      },
+      {
+        "LocationName": "Sk",
+        "Priority": 1,
+        "Order": 2
+      }
+    ],
+    "WebLink": "http://www.vrresa.se/sv",
+    "WebLinkName": "VR",
+    "AdvertisedTrainReference": "2052-TR-3985-2052-20261208",
+    "ModifiedTime": "2026-12-08T23:08:25.965Z"
+  }
+]
