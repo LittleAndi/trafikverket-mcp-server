@@ -304,6 +304,8 @@ export interface TrainMessage {
   eventType?: string;
   header?: string;
   description?: string;
+  /** Whether a header or description was published; some events have neither, only type, times and locations. */
+  hasPublicText: boolean;
   /** This server's reading: EventState is 1 and the event does not look ended (see hasEnded). */
   active: boolean;
   /** EventState as published by the API: 1 = ongoing, 0 = ended. */

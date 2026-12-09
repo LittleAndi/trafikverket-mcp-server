@@ -135,6 +135,8 @@ server.registerTool(
       `older than the event's lastUpdated. active is this server's reading of eventState (Trafikverket's raw state, ` +
       `1 = ongoing) together with the end times. For an active event, affectedLocations leaves out stations that ` +
       `only belong to impacts that have ended; if all have ended it lists the stations of those that ended last. ` +
+      `Some events have no public text: hasPublicText is then false and header and description are missing, ` +
+      `but the event is still returned with its type, times and locations, and counts towards limit. ` +
       `${FRESHNESS_NOTE} ${LAST_UPDATED_NOTE} ${ERROR_NOTE} ${COVERAGE_NOTE}`,
     inputSchema: getTrainMessagesSchema,
     annotations: {
