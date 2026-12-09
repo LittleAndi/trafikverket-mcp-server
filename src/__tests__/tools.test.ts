@@ -199,6 +199,7 @@ describe('getTrainMessagesTool', () => {
     expect(message).toMatchObject({
       eventType: 'Kontaktledning',
       header: 'Elfel: Borås-Varberg',
+      hasPublicText: true,
       active: true,
       expectedEndTime: '2026-10-25T20:00:00.000+01:00',
       lastUpdated: expect.any(String),
@@ -223,6 +224,8 @@ describe('getTrainMessagesTool', () => {
     expect(result.messages.find((m) => m.eventId === 'O261025-040')).toMatchObject({
       eventType: 'Dragfordon/motorvagn',
       header: undefined,
+      description: undefined,
+      hasPublicText: false,
       fromLocations: ['Hrc'],
       toLocations: ['Lju'],
     });
@@ -368,9 +371,20 @@ describe('getTrainMessagesTool', () => {
       expect(message).toMatchObject({ header: 'Old', description: 'Text', messageLastUpdated: older });
     });
 
+    it('counts a message with only a header as having text', async () => {
+      const message = await run({ Header: 'Header', Description: ' ', ModifiedDateTime: newer });
+      expect(message).toMatchObject({ header: 'Header', description: undefined, hasPublicText: true });
+    });
+
+    it('has no public text when the event has no public message', async () => {
+      mockTrafikinfo({ OperativeEvent: [{ EventState: 1, TrafficImpact: [{}] }] });
+      const message = (await getTrainMessagesTool(getTrainMessagesSchema.parse({}))).messages[0];
+      expect(message).toMatchObject({ header: undefined, description: undefined, hasPublicText: false, messageLastUpdated: undefined });
+    });
+
     it('leaves out a blank header', async () => {
       const message = await run({ Header: ' ', Description: 'Text', ModifiedDateTime: newer });
-      expect(message).toMatchObject({ header: undefined, description: 'Text' });
+      expect(message).toMatchObject({ header: undefined, description: 'Text', hasPublicText: true });
     });
 
     it('counts a message with only a description as having text', async () => {
@@ -380,7 +394,7 @@ describe('getTrainMessagesTool', () => {
 
     it('falls back to the newest message when none has text', async () => {
       const message = await run({ ModifiedDateTime: older }, { ModifiedDateTime: newer });
-      expect(message).toMatchObject({ header: undefined, description: undefined, messageLastUpdated: newer });
+      expect(message).toMatchObject({ header: undefined, description: undefined, hasPublicText: false, messageLastUpdated: newer });
     });
   });
 

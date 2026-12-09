@@ -88,12 +88,15 @@ export function toTrainMessage(
   const current = messages.find((m) => m.ModifiedDateTime === latest(messages.map((x) => x.ModifiedDateTime))) ?? messages[0];
 
   const active = raw.EventState === 1 && !hasEnded(raw, now);
+  const header = current?.Header?.trim() || undefined;
+  const description = current?.Description?.trim() || undefined;
 
   return {
     eventId: raw.OperativeEventId,
     eventType: raw.EventType?.Description,
-    header: current?.Header?.trim() || undefined,
-    description: current?.Description?.trim() || undefined,
+    header,
+    description,
+    hasPublicText: Boolean(header || description),
     active,
     eventState: raw.EventState,
     startTime: raw.StartDateTime,
