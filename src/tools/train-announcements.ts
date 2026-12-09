@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { resolveStation, stationNameMap } from '../stations.js';
-import { and, eq, gte, lte, queryTrafikinfo } from '../trafikverket-client.js';
+import { and, eq, gte, lt, lte, or, queryTrafikinfo } from '../trafikverket-client.js';
 import type { DelayBasis, RawLocationRef, RawTrainAnnouncement, TrainAnnouncement } from '../types.js';
 
 export const getTrainAnnouncementsSchema = z.object({
@@ -18,7 +18,11 @@ export const getTrainAnnouncementsSchema = z.object({
     .min(0)
     .max(120)
     .default(15)
-    .describe('How many minutes back from now to include, so just-left or delayed trains show up (0-120)'),
+    .describe(
+      'How many minutes back from now to include by advertised time (0-120). Trains advertised earlier are ' +
+        'still included while their estimated time is not more than this many minutes ago (delayed trains that ' +
+        'have not left yet) and when they left or arrived within this many minutes'
+    ),
   hoursAhead: z
     .number()
     .min(0.25)
@@ -31,6 +35,12 @@ export const getTrainAnnouncementsSchema = z.object({
 export type GetTrainAnnouncementsInput = z.infer<typeof getTrainAnnouncementsSchema>;
 
 const ACTIVITY = { departures: 'Avgang', arrivals: 'Ankomst' } as const;
+
+/**
+ * How far before the window a train's advertised time may lie and still be included because its estimated or
+ * actual time is in the window. Bounds the query; trains were seen running 4 hours late (2026-12-09).
+ */
+const DELAYED_LOOKBACK_HOURS = 24;
 
 function descriptions(items: Array<{ Description?: string; Code?: string }> | undefined): string[] {
   return (items ?? []).map((i) => i.Description ?? i.Code).filter((d): d is string => Boolean(d));
@@ -89,6 +99,7 @@ export async function getTrainAnnouncementsTool(input: GetTrainAnnouncementsInpu
   const now = Date.now();
   const from = new Date(now - input.minutesBack * 60_000);
   const to = new Date(now + input.hoursAhead * 3_600_000);
+  const lookback = new Date(from.getTime() - DELAYED_LOOKBACK_HOURS * 3_600_000);
 
   const raw = await queryTrafikinfo<RawTrainAnnouncement>({
     namespace: 'Rail.TrafficInfo',
@@ -98,8 +109,15 @@ export async function getTrainAnnouncementsTool(input: GetTrainAnnouncementsInpu
       eq('LocationSignature', station.signature),
       eq('ActivityType', ACTIVITY[input.direction]),
       eq('Advertised', true),
-      gte('AdvertisedTimeAtLocation', from.toISOString()),
-      lte('AdvertisedTimeAtLocation', to.toISOString())
+      or(
+        and(gte('AdvertisedTimeAtLocation', from.toISOString()), lte('AdvertisedTimeAtLocation', to.toISOString())),
+        // Advertised before the window but delayed into it: not left yet, or left within the window.
+        and(
+          gte('AdvertisedTimeAtLocation', lookback.toISOString()),
+          lt('AdvertisedTimeAtLocation', from.toISOString()),
+          or(gte('EstimatedTimeAtLocation', from.toISOString()), gte('TimeAtLocation', from.toISOString()))
+        )
+      )
     ),
     orderBy: 'AdvertisedTimeAtLocation',
     limit: input.limit,

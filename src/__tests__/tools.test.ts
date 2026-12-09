@@ -23,6 +23,7 @@ import type { RawReplacementStop, RawReplacementTraffic } from '../types.js';
 import { mockTrafikinfo } from './helpers.js';
 import stationsFixture from './fixtures/stations.json';
 import announcementsFixture from './fixtures/train-announcements.json';
+import announcementsLive from './fixtures/train-announcements-live.json';
 import operativeEventsFixture from './fixtures/operative-events.json';
 import situationsFixture from './fixtures/situations.json';
 import weatherFixture from './fixtures/weather-observations.json';
@@ -161,6 +162,63 @@ describe('getTrainAnnouncementsTool', () => {
     await expect(getTrainAnnouncementsTool(getTrainAnnouncementsSchema.parse({ station: 'sto' }))).rejects.toThrow(
       /ambiguous/
     );
+  });
+
+  describe('delayed trains advertised before the window', () => {
+    // When train-announcements-live.json was captured (01:22 CET).
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-09T00:22:00.000Z'));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('also asks for trains advertised up to 24 hours earlier with an estimated or actual time in the window', async () => {
+      const requests = mockTrafikinfo({ TrainStation: stationsFixture, TrainAnnouncement: [] });
+
+      const result = await getTrainAnnouncementsTool(
+        getTrainAnnouncementsSchema.parse({ station: 'Cst', direction: 'arrivals', minutesBack: 15 })
+      );
+
+      expect(result.window).toEqual({ from: '2026-12-09T00:07:00.000Z', to: '2026-12-09T02:22:00.000Z' });
+      const request = requests.find((r) => r.includes('objecttype="TrainAnnouncement"')) as string;
+      expect(request).toContain(
+        '<OR>' +
+          '<AND><GTE name="AdvertisedTimeAtLocation" value="2026-12-09T00:07:00.000Z" />' +
+          '<LTE name="AdvertisedTimeAtLocation" value="2026-12-09T02:22:00.000Z" /></AND>' +
+          '<AND><GTE name="AdvertisedTimeAtLocation" value="2026-12-08T00:07:00.000Z" />' +
+          '<LT name="AdvertisedTimeAtLocation" value="2026-12-09T00:07:00.000Z" />' +
+          '<OR><GTE name="EstimatedTimeAtLocation" value="2026-12-09T00:07:00.000Z" />' +
+          '<GTE name="TimeAtLocation" value="2026-12-09T00:07:00.000Z" /></OR></AND>' +
+          '</OR>'
+      );
+      // The station filters still apply to both branches.
+      expect(request).toMatch(/<FILTER><AND><EQ name="LocationSignature" value="Cst" \/>.*<OR>/);
+    });
+
+    it('shapes a live capture with a train four hours late that has not arrived', async () => {
+      mockTrafikinfo({ TrainStation: stationsFixture, TrainAnnouncement: announcementsLive });
+
+      const result = await getTrainAnnouncementsTool(
+        getTrainAnnouncementsSchema.parse({ station: 'Cst', direction: 'arrivals' })
+      );
+
+      const byTrain = Object.fromEntries(result.announcements.map((a) => [a.train, a]));
+      // Advertised 23:36, more than 15 minutes before the window, and still expected at 03:36.
+      expect(byTrain['550']).toMatchObject({
+        direction: 'arrival',
+        advertisedTime: '2026-12-08T23:36:00.000+01:00',
+        estimatedTime: '2026-12-09T03:36:00.000+01:00',
+        delayMinutes: 240,
+        delayBasis: 'estimated',
+        canceled: false,
+      });
+      expect(byTrain['550'].actualTime).toBeUndefined();
+      // Arrived late; the actual time wins.
+      expect(byTrain['548']).toMatchObject({ delayMinutes: 48, delayBasis: 'actual' });
+    });
   });
 });
 

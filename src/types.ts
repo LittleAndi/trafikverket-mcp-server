@@ -52,6 +52,12 @@ export interface RawTrainAnnouncement {
   ModifiedTime?: string;
   Operator?: string;
   OtherInformation?: RawCodeDescription[];
+  /**
+   * Not used. In all data the API kept on 2026-12-09 (from 2026-12-04 on), PlannedEstimatedTimeAtLocation was never
+   * present and PlannedEstimatedTimeAtLocationIsValid was always false, also on delayed trains.
+   */
+  PlannedEstimatedTimeAtLocation?: string;
+  PlannedEstimatedTimeAtLocationIsValid?: boolean;
   ProductInformation?: RawCodeDescription[];
   TimeAtLocation?: string;
   ToLocation?: RawLocationRef[];
