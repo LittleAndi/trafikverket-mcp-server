@@ -18,8 +18,8 @@ import {
   searchStationsSchema,
   searchStationsTool,
 } from '../tools/index.js';
-import { toReplacementTrip } from '../tools/replacement-traffic.js';
-import type { RawReplacementStop, RawReplacementTraffic } from '../types.js';
+import { nearestStation, toReplacementTrip } from '../tools/replacement-traffic.js';
+import type { RawReplacementStop, RawReplacementTraffic, RawStation, Station } from '../types.js';
 import { mockTrafikinfo } from './helpers.js';
 import stationsFixture from './fixtures/stations.json';
 import announcementsFixture from './fixtures/train-announcements.json';
@@ -876,7 +876,8 @@ describe('getReplacementTrafficTool', () => {
     const result = await getReplacementTrafficTool(getReplacementTrafficSchema.parse({ station: 'Göteborg Södra' }));
 
     const request = requests.find((r) => r.includes('objecttype="ReplacementTraffic"')) as string;
-    expect(request).toContain('<EQ name="Stops.Stop.PlaceSignature" value="Gs" />');
+    // Filtered here instead, so stops without a signature can match through nearestStation (#26).
+    expect(request).not.toContain('PlaceSignature');
     expect(result.station).toEqual({ name: 'Göteborg Södra', signature: 'Gs' });
     expect(result.trips.map((t) => t.id)).toEqual(['VT-2026-11-02-1043']);
     expect(result.trips[0].atStation).toMatchObject({
@@ -1319,6 +1320,96 @@ describe('getReplacementTrafficTool', () => {
         expect(trip(Id).wheelchairAccessible).toBeUndefined();
         expect(trip(Id).stops.every((s) => s.connectsTo.length === 0)).toBe(true);
       }
+    });
+  });
+
+  describe('nearest station for stops without a signature (#26)', () => {
+    // Real station positions from the live API (2026-12-09), along trip 1983942 (Torsby - Karlstad C).
+    const rawStations: RawStation[] = [
+      ['Bäb', 'Bäckebron', 'POINT (13.166164356198387 59.66103812891246)'],
+      ['Frå', 'Frykåsen', 'POINT (13.184790824569145 59.626456226794794)'],
+      ['Tlt', 'Tolita', 'POINT (13.240058012939187 59.577782695902165)'],
+      ['Len', 'Lene', 'POINT (13.12072841208978 59.54409389578651)'],
+      ['Ksc', 'Karlstad C', 'POINT (13.499025358175766 59.37789092716515)'],
+    ].map(([LocationSignature, AdvertisedLocationName, WGS84]) => ({
+      LocationSignature,
+      AdvertisedLocationName,
+      CountyNo: [17],
+      Geometry: { WGS84 },
+    }));
+    const stations: Station[] = rawStations.map((s) => {
+      const [longitude, latitude] = (/\(([^)]+)\)/.exec(s.Geometry?.WGS84 ?? '')?.[1] ?? '').split(' ').map(Number);
+      return { signature: s.LocationSignature!, name: s.AdvertisedLocationName!, counties: [17], latitude, longitude };
+    });
+    const raw = replacementTrafficLive.find((t) => t.Id === '1983942') as RawReplacementTraffic;
+    const stopNamed = (trip: { stops: Array<{ stopDescription?: string }> }, prefix: string) =>
+      trip.stops.find((s) => s.stopDescription?.startsWith(prefix));
+
+    it('gives road stops the closest advertised station within 5 km', () => {
+      const trip = toReplacementTrip(raw, new Map(), undefined, stations);
+
+      expect(stopNamed(trip, 'Linnedal')?.nearestStation).toEqual({ name: 'Frykåsen', signature: 'Frå', distanceKm: 2.2 });
+      // Lene is 4.8 km away, so one nearest station cannot cover every station the bus skips.
+      expect(stopNamed(trip, 'Lövåsen')?.nearestStation).toEqual({ name: 'Tolita', signature: 'Tlt', distanceKm: 3.8 });
+      expect(stopNamed(trip, 'Karlstad,Hpl.')?.nearestStation).toMatchObject({ signature: 'Ksc', distanceKm: 0.3 });
+      // The name stays the stop description, and stops with a signature get none.
+      expect(stopNamed(trip, 'Linnedal')?.name).toBe('Linnedal hpl. väg 45');
+      expect(trip.stops.filter((s) => s.signature).every((s) => s.nearestStation === undefined)).toBe(true);
+    });
+
+    it('gives none beyond 5 km, or without coordinates', () => {
+      // Hommelvik stasjon (Norway) is 6.5 km from Hell, the closest station in the list.
+      const hell: Station = { signature: 'Hel', name: 'Hell', counties: [], latitude: 63.4447, longitude: 10.9036 };
+      expect(nearestStation(63.4166, 10.7967, [hell])).toBeUndefined();
+      expect(nearestStation(63.4447, 10.95, [hell])).toMatchObject({ signature: 'Hel', distanceKm: 2.3 });
+      expect(nearestStation(undefined, 10.9, [hell])).toBeUndefined();
+      expect(nearestStation(63.4, 10.9, [{ ...hell, latitude: undefined }])).toBeUndefined();
+    });
+
+    it('prefers the stop with the signature for atStation', () => {
+      // The trip calls at Karlstad C (Ksc) and, before that, at a city stop 0.3 km from it.
+      const trip = toReplacementTrip(raw, new Map(), 'Ksc', stations);
+
+      expect(trip.atStation).toMatchObject({ signature: 'Ksc', stopDescription: 'Karlstad Central. Läge R (Trädgårdsgatan)' });
+    });
+
+    it('finds the trip by station through a road stop', async () => {
+      const requests = mockTrafikinfo({ TrainStation: [...stationsFixture, ...rawStations], ReplacementTraffic: [raw] });
+
+      const result = await getReplacementTrafficTool(getReplacementTrafficSchema.parse({ station: 'Tolita', date: '2026-11-30' }));
+
+      const request = requests.find((r) => r.includes('objecttype="ReplacementTraffic"')) as string;
+      expect(request).not.toContain('PlaceSignature');
+      expect(result.trips.map((t) => t.id)).toEqual(['1983942']);
+      expect(result.trips[0].atStation).toMatchObject({
+        stopDescription: 'Lövåsen hpl. väg 45',
+        nearestStation: { signature: 'Tlt' },
+      });
+    });
+
+    it('leaves trips out when no stop is at or near the station', async () => {
+      mockTrafikinfo({ TrainStation: [...stationsFixture, ...rawStations], ReplacementTraffic: [raw] });
+
+      const result = await getReplacementTrafficTool(getReplacementTrafficSchema.parse({ station: 'Lene', date: '2026-11-30' }));
+
+      expect(result.trips).toEqual([]);
+    });
+
+    it('still answers without nearestStation when the station list fails to load', async () => {
+      // By hand, like the fetchedAt tests: mockTrafikinfo always answers.
+      const fetchMock = vi.fn(async (_url: unknown, init?: { body?: unknown }) => {
+        if (String(init?.body).includes('objecttype="TrainStation"')) return new Response('down', { status: 503 });
+        return new Response(JSON.stringify({ RESPONSE: { RESULT: [{ ReplacementTraffic: [raw] }] } }), { status: 200 });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const result = await getReplacementTrafficTool(getReplacementTrafficSchema.parse({ date: '2026-11-30' }));
+
+      expect(result.trips).toHaveLength(1);
+      expect(result.trips[0].stops.every((s) => s.nearestStation === undefined)).toBe(true);
+      // The failed station list is requested once, not again for nearestStation.
+      const stationRequests = fetchMock.mock.calls.filter(([, init]) => String(init?.body).includes('objecttype="TrainStation"'));
+      expect(stationRequests).toHaveLength(1);
     });
   });
 

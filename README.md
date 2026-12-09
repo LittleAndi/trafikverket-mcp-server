@@ -217,7 +217,7 @@ Replacement traffic (ersättningstrafik) reported by the train operators: the bu
 
 | Parameter   | Type   | Required | Default | Description                                                                          |
 |-------------|--------|----------|---------|--------------------------------------------------------------------------------------|
-| station     | string | No       | -       | Only trips stopping here (station name or location signature)                        |
+| station     | string | No       | -       | Only trips stopping here (station name or location signature), also at a road stop whose `nearestStation` it is |
 | trainNumber | string | No       | -       | Only trips replacing this advertised train number                                    |
 | date        | string | No       | -       | Departure date of the replaced train (`YYYY-MM-DD`); searches the whole day instead of the time window |
 | minutesBack | number | No       | 30      | 0-240, include trips running or departing this many minutes before now               |
@@ -225,6 +225,8 @@ Replacement traffic (ersättningstrafik) reported by the train operators: the bu
 | limit       | number | No       | 20      | 1-50                                                                                 |
 
 Returns per trip: replaced trains (number, date, product), `vehicleMode` (`bus`, `coach`, `taxi`, ...), `status` (`planned`, `ordered`, `confirmed`, `running`, `finished`, `canceled`), vehicle identifier, `toilet` (only when `true`), origin/destination, departure/arrival time and every stop in order with stop description (where to board), coordinates, planned/expected/actual arrival and departure, `delayMinutes` (positive = late), `delayBasis`, `disembarkingOnly` and traveller note, plus `lastUpdated` per trip. With `station`, the stop there is also returned as `atStation` and trips are ordered by the time at that stop.
+
+Replacement buses often stop at the roadside instead of at the station, and such stops have no signature. For them, `nearestStation` (`name`, `signature`, `distanceKm`) gives the advertised station closest to the stop in a straight line, if one is within 5 km. It says where the stop is, not which station the bus replaces: a stop between two stations gets only the closer one, and a bus that skips several stations may have no stop near some of them. The `station` filter also matches these stops, and `atStation` is the stop at the station itself when the trip has one, otherwise the closest stop near it.
 
 The delay is for the departure from the stop, or for the arrival at the last stop and at stops without a planned departure. Until the vehicle has left, a known or expected arrival later than the planned (or expected) departure counts as the best known departure time, with the arrival's basis, and is also used for the trip's departure time. `arrivalTime` is left out when that departure time has passed the last stop's planned or expected arrival. An early arrival says nothing about the departure, so it gives no delay except at the last stop. `delayBasis` is `actual`, `estimated` or `none`. With `none`, `delayMinutes` is `null`: the delay is unknown, which is not the same as on time. An estimate equal to the planned time also gives `none`, because the live source repeats the timetable on trips it has no estimate for.
 

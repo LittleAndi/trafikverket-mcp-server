@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { resolveStation, stationNameMap } from '../stations.js';
+import { distanceKm, round1 } from '../geo.js';
+import { getStations, resolveStation, stationNameMap } from '../stations.js';
 import { and, eq, gte, lte, or, queryTrafikinfo } from '../trafikverket-client.js';
 import type {
   DelayBasis,
@@ -8,6 +9,7 @@ import type {
   RawReplacementTraffic,
   ReplacementStop,
   ReplacementTrip,
+  Station,
 } from '../types.js';
 
 export const getReplacementTrafficSchema = z.object({
@@ -16,7 +18,10 @@ export const getReplacementTrafficSchema = z.object({
     .trim()
     .min(1)
     .optional()
-    .describe('Only trips stopping at this station: name (e.g. "Lund C", "Malmö") or location signature (e.g. "Lu")'),
+    .describe(
+      'Only trips stopping at this station: name (e.g. "Lund C", "Malmö") or location signature (e.g. "Lu"). ' +
+        'Also matches stops without a signature whose nearestStation is this station'
+    ),
   trainNumber: z
     .string()
     .trim()
@@ -55,6 +60,13 @@ export type GetReplacementTrafficInput = z.infer<typeof getReplacementTrafficSch
  */
 export const REPLACEMENT_TRAFFIC_NAMESPACE = 'JBS';
 export const REPLACEMENT_TRAFFIC_SCHEMA_VERSION = '1.0';
+
+/**
+ * How far a stop without a signature may be from an advertised station for that station to be given as its
+ * nearestStation. Live road stops (2026-11-30) were 0.3-3.8 km from the nearest station; stops in Norway were 6.5 km
+ * or more from any station in the list.
+ */
+export const NEAREST_STATION_MAX_KM = 5;
 
 const STOP = 'Stops.Stop';
 const REPLACES = 'ReplacesTrains.ReplacesTrain';
@@ -212,7 +224,28 @@ function delay(stop: StopTimes, last: boolean): Pick<ReplacementStop, 'delayMinu
   return { delayMinutes: null, delayBasis: 'none' };
 }
 
-export function toReplacementStop(raw: RawReplacementStop, names: Map<string, string>, last = false): ReplacementStop {
+/** The advertised station closest to a point, in a straight line, if it is within NEAREST_STATION_MAX_KM. */
+export function nearestStation(
+  latitude: number | undefined,
+  longitude: number | undefined,
+  stations: Station[]
+): ReplacementStop['nearestStation'] {
+  if (latitude === undefined || longitude === undefined) return undefined;
+  let best: { station: Station; km: number } | undefined;
+  for (const station of stations) {
+    if (station.latitude === undefined || station.longitude === undefined) continue;
+    const km = distanceKm({ latitude, longitude }, { latitude: station.latitude, longitude: station.longitude });
+    if (km <= NEAREST_STATION_MAX_KM && (!best || km < best.km)) best = { station, km };
+  }
+  return best && { name: best.station.name, signature: best.station.signature, distanceKm: round1(best.km) };
+}
+
+export function toReplacementStop(
+  raw: RawReplacementStop,
+  names: Map<string, string>,
+  last = false,
+  stations: Station[] = []
+): ReplacementStop {
   const location = raw.StopPosition?.Location;
   const resolve = (signature: string) => names.get(signature) ?? signature;
   const times: StopTimes = {
@@ -227,6 +260,8 @@ export function toReplacementStop(raw: RawReplacementStop, names: Map<string, st
     name: raw.PlaceSignature ? resolve(raw.PlaceSignature) : raw.StopDescription,
     signature: raw.PlaceSignature,
     stopDescription: raw.StopDescription,
+    // Only for stops off the railway network: a stop with a signature is at that station.
+    nearestStation: raw.PlaceSignature ? undefined : nearestStation(location?.Latitude, location?.Longitude, stations),
     destination: raw.AdvertisedDestination,
     latitude: location?.Latitude,
     longitude: location?.Longitude,
@@ -248,13 +283,14 @@ export function toReplacementStop(raw: RawReplacementStop, names: Map<string, st
 export function toReplacementTrip(
   raw: RawReplacementTraffic,
   names: Map<string, string>,
-  stationSignature?: string
+  stationSignature?: string,
+  stations: Station[] = []
 ): ReplacementTrip {
   const rows = listOf(raw.Stops, 'Stop')
     .map((stop, index) => ({ stop, order: stop.Sequence ?? index }))
     .sort((a, b) => a.order - b.order)
     .map(({ stop }) => stop);
-  const stops = mergeConsecutiveStops(rows).map((stop, index, all) => toReplacementStop(stop, names, isLast(index, all.length)));
+  const stops = mergeConsecutiveStops(rows).map((stop, index, all) => toReplacementStop(stop, names, isLast(index, all.length), stations));
   const first = stops[0];
   const last = stops.at(-1);
   const departureTime = first && stopTime(first);
@@ -281,10 +317,23 @@ export function toReplacementTrip(
     departureTime,
     // A planned or expected arrival that the departure has already passed is out of date.
     arrivalTime: !last?.actualArrival && isLater(departureTime, arrivalTime) ? undefined : arrivalTime,
-    atStation: stationSignature ? stops.find((s) => s.signature?.toLowerCase() === stationSignature.toLowerCase()) : undefined,
+    atStation: stationSignature ? stopAt(stops, stationSignature) : undefined,
     stops,
     lastUpdated: raw.ModifiedTime,
   };
+}
+
+/**
+ * The stop at a station: the one with its signature or, failing that, the closest stop that has it as nearestStation.
+ * A trip can have both, e.g. a city bus stop near the station it also calls at.
+ */
+function stopAt(stops: ReplacementStop[], signature: string): ReplacementStop | undefined {
+  const sig = signature.toLowerCase();
+  const exact = stops.find((s) => s.signature?.toLowerCase() === sig);
+  if (exact) return exact;
+  return stops
+    .filter((s) => s.nearestStation?.signature.toLowerCase() === sig)
+    .sort((a, b) => (a.nearestStation?.distanceKm ?? 0) - (b.nearestStation?.distanceKm ?? 0))[0];
 }
 
 /** Matches trips with at least one stop whose planned departure or arrival satisfies `compare`. */
@@ -307,7 +356,7 @@ export async function getReplacementTrafficTool(input: GetReplacementTrafficInpu
     objectType: 'ReplacementTraffic',
     schemaVersion: REPLACEMENT_TRAFFIC_SCHEMA_VERSION,
     filter: and(
-      station ? eq(`${STOP}.PlaceSignature`, station.signature) : undefined,
+      // No station filter here: stops without a signature can match it through nearestStation (filtered below).
       input.trainNumber ? eq(`${REPLACES}.AdvertisedTrainIdent`, input.trainNumber) : undefined,
       input.date ? eq(`${REPLACES}.ScheduledDepartureDate`, input.date) : undefined,
       input.date ? undefined : anyStopTime(gte, new Date(from.getTime() - slackMs).toISOString()),
@@ -317,10 +366,13 @@ export async function getReplacementTrafficTool(input: GetReplacementTrafficInpu
   const fetchedAt = new Date().toISOString();
 
   const names = await stationNameMap();
+  // Only needed for nearestStation, so a failure leaves it out instead of failing the call. stationNameMap returns an
+  // empty map only when the station list failed to load (failures are not cached), so it is not requested again.
+  const stations = names.size > 0 ? await getStations().catch((): Station[] => []) : [];
 
   const trips = raw
     .filter((trip) => !trip.Deleted)
-    .map((trip) => toReplacementTrip(trip, names, station?.signature))
+    .map((trip) => toReplacementTrip(trip, names, station?.signature, stations))
     .filter((trip) => {
       if (station && !trip.atStation) return false;
       if (input.trainNumber && !trip.replacesTrains.some((t) => t.train === input.trainNumber)) return false;

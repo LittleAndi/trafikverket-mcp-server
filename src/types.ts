@@ -432,6 +432,11 @@ export interface ReplacementStop {
   name?: string;
   signature?: string;
   stopDescription?: string;
+  /**
+   * For a stop without a signature (off the railway network): the advertised station closest to it in a straight
+   * line, within 5 km. It is not a claim that the stop replaces that station.
+   */
+  nearestStation?: { name: string; signature: string; distanceKm: number };
   destination?: string;
   latitude?: number;
   longitude?: number;
