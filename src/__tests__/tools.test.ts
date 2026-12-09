@@ -1396,18 +1396,20 @@ describe('getReplacementTrafficTool', () => {
     });
 
     it('still answers without nearestStation when the station list fails to load', async () => {
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(async (_url: unknown, init?: { body?: unknown }) => {
-          if (String(init?.body).includes('objecttype="TrainStation"')) return new Response('down', { status: 503 });
-          return new Response(JSON.stringify({ RESPONSE: { RESULT: [{ ReplacementTraffic: [raw] }] } }), { status: 200 });
-        })
-      );
+      // By hand, like the fetchedAt tests: mockTrafikinfo always answers.
+      const fetchMock = vi.fn(async (_url: unknown, init?: { body?: unknown }) => {
+        if (String(init?.body).includes('objecttype="TrainStation"')) return new Response('down', { status: 503 });
+        return new Response(JSON.stringify({ RESPONSE: { RESULT: [{ ReplacementTraffic: [raw] }] } }), { status: 200 });
+      });
+      vi.stubGlobal('fetch', fetchMock);
 
       const result = await getReplacementTrafficTool(getReplacementTrafficSchema.parse({ date: '2026-11-30' }));
 
       expect(result.trips).toHaveLength(1);
       expect(result.trips[0].stops.every((s) => s.nearestStation === undefined)).toBe(true);
+      // The failed station list is requested once, not again for nearestStation.
+      const stationRequests = fetchMock.mock.calls.filter(([, init]) => String(init?.body).includes('objecttype="TrainStation"'));
+      expect(stationRequests).toHaveLength(1);
     });
   });
 
