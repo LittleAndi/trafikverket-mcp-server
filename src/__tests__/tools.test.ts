@@ -93,7 +93,8 @@ describe('getTrainAnnouncementsTool', () => {
     expect(result.station).toEqual({ name: 'Stockholm C', signature: 'Cst' });
     expect(result.count).toBe(3);
 
-    const [late, canceled, onTime] = result.announcements;
+    // Ordered by the best known time: actual 17:10, estimated 17:37, advertised 17:45.
+    const [onTime, late, canceled] = result.announcements;
     expect(late).toMatchObject({
       train: '541',
       direction: 'departure',
@@ -183,21 +184,61 @@ describe('getTrainAnnouncementsTool', () => {
       );
 
       expect(result.window).toEqual({ from: '2026-12-09T00:07:00.000Z', to: '2026-12-09T02:22:00.000Z' });
-      const request = requests.find((r) => r.includes('objecttype="TrainAnnouncement"')) as string;
-      expect(request).toContain(
-        '<OR>' +
-          '<AND><GTE name="AdvertisedTimeAtLocation" value="2026-12-09T00:07:00.000Z" />' +
-          '<LTE name="AdvertisedTimeAtLocation" value="2026-12-09T02:22:00.000Z" /></AND>' +
-          '<AND><GTE name="AdvertisedTimeAtLocation" value="2026-12-08T00:07:00.000Z" />' +
-          '<LT name="AdvertisedTimeAtLocation" value="2026-12-09T00:07:00.000Z" />' +
-          '<OR><GTE name="EstimatedTimeAtLocation" value="2026-12-09T00:07:00.000Z" />' +
-          '<GTE name="TimeAtLocation" value="2026-12-09T00:07:00.000Z" /></OR></AND>' +
-          '</OR>'
+      const station =
+        '<FILTER><AND><EQ name="LocationSignature" value="Cst" /><EQ name="ActivityType" value="Ankomst" />' +
+        '<EQ name="Advertised" value="true" />';
+      const queries = requests.filter((r) => r.includes('objecttype="TrainAnnouncement"'));
+      expect(queries).toHaveLength(2);
+      // Each query has its own limit, so delayed trains cannot use up the window's.
+      for (const q of queries) expect(q).toContain('limit="25"');
+      expect(queries).toContainEqual(
+        expect.stringContaining(
+          station +
+            '<GTE name="AdvertisedTimeAtLocation" value="2026-12-09T00:07:00.000Z" />' +
+            '<LTE name="AdvertisedTimeAtLocation" value="2026-12-09T02:22:00.000Z" /></AND></FILTER>'
+        )
       );
-      // The station filters still apply to both branches.
-      expect(request).toMatch(/<FILTER><AND><EQ name="LocationSignature" value="Cst" \/>.*<OR>/);
+      expect(queries).toContainEqual(
+        expect.stringContaining(
+          station +
+            '<GTE name="AdvertisedTimeAtLocation" value="2026-12-08T00:07:00.000Z" />' +
+            '<LT name="AdvertisedTimeAtLocation" value="2026-12-09T00:07:00.000Z" />' +
+            '<OR><AND><GTE name="EstimatedTimeAtLocation" value="2026-12-09T00:07:00.000Z" />' +
+            '<EXISTS name="TimeAtLocation" value="false" /></AND>' +
+            '<GTE name="TimeAtLocation" value="2026-12-09T00:07:00.000Z" /></OR></AND></FILTER>'
+        )
+      );
     });
 
+    it('keeps upcoming trains when many delayed ones match, ordered by best known time', async () => {
+      const train = (ident: string, advertised: string, estimated?: string) => ({
+        ActivityId: ident,
+        AdvertisedTrainIdent: ident,
+        AdvertisedTimeAtLocation: advertised,
+        EstimatedTimeAtLocation: estimated,
+      });
+      const delayed = Array.from({ length: 3 }, (_, i) =>
+        train(`d${i}`, '2026-12-08T22:00:00.000Z', `2026-12-09T0${i + 1}:00:00.000Z`)
+      );
+      const upcoming = [train('u1', '2026-12-09T00:30:00.000Z'), train('u2', '2026-12-09T01:30:00.000Z')];
+      mockTrafikinfo({ TrainStation: stationsFixture });
+      const fetchMock = vi.mocked(fetch);
+      const answer = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (url, init) => {
+        const body = String(init?.body ?? '');
+        if (!body.includes('objecttype="TrainAnnouncement"')) return answer(url, init);
+        const items = body.includes('<LT name="AdvertisedTimeAtLocation"') ? delayed : upcoming;
+        return new Response(JSON.stringify({ RESPONSE: { RESULT: [{ TrainAnnouncement: items }] } }));
+      });
+
+      const result = await getTrainAnnouncementsTool(getTrainAnnouncementsSchema.parse({ station: 'Cst', limit: 4 }));
+
+      expect(result.announcements.map((a) => a.train)).toEqual(['u1', 'd0', 'u2', 'd1']);
+      expect(result.count).toBe(4);
+    });
+
+    // Only 550 matches the delayed-train query at the capture time; 548 and 2052 arrived before the window and are
+    // here to check the shaping of real rows.
     it('shapes a live capture with a train four hours late that has not arrived', async () => {
       mockTrafikinfo({ TrainStation: stationsFixture, TrainAnnouncement: announcementsLive });
 

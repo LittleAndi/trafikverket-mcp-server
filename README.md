@@ -178,7 +178,7 @@ Returns per train: train number, operator, product, origin and destination names
 
 `delayBasis` says what the delay is computed from: `actual`, `estimated`, `preliminary` (a preliminary estimate) or `none`. With `none`, `delayMinutes` is `null`: the delay is unknown, which is not the same as on time.
 
-Trains are listed by advertised time. `window` is the advertised-time window from `minutesBack` before now to `hoursAhead` after now. A train advertised up to 24 hours before `window.from` is also included when its estimated or actual time is at or after `window.from`, so a delayed train that has not left yet stays listed, and these come first.
+`window` is the advertised-time window from `minutesBack` before now to `hoursAhead` after now. A train advertised up to 24 hours before `window.from` is also included when it has not left yet and its estimated time is at or after `window.from` (even if after `window.to`), or when it left at or after `window.from`, so a delayed train stays listed. Trains are listed by the best known time (actual, then estimated, then advertised), and `limit` applies to the merged list. The delayed trains are fetched with a separate query and limit, so they cannot crowd out the trains advertised in the window.
 
 ### get_train_positions
 

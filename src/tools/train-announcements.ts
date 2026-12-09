@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { resolveStation, stationNameMap } from '../stations.js';
-import { and, eq, gte, lt, lte, or, queryTrafikinfo } from '../trafikverket-client.js';
+import { and, eq, exists, gte, lt, lte, or, queryTrafikinfo } from '../trafikverket-client.js';
 import type { DelayBasis, RawLocationRef, RawTrainAnnouncement, TrainAnnouncement } from '../types.js';
 
 export const getTrainAnnouncementsSchema = z.object({
@@ -20,8 +20,8 @@ export const getTrainAnnouncementsSchema = z.object({
     .default(15)
     .describe(
       'How many minutes back from now to include by advertised time (0-120). Trains advertised earlier are ' +
-        'still included while their estimated time is not more than this many minutes ago (delayed trains that ' +
-        'have not left yet) and when they left or arrived within this many minutes'
+        'still included while they have not left and their estimated time is not more than this many minutes ago ' +
+        '(delayed trains), and when they left or arrived within this many minutes'
     ),
   hoursAhead: z
     .number()
@@ -71,6 +71,31 @@ function delay(raw: RawTrainAnnouncement): Pick<TrainAnnouncement, 'delayMinutes
   return { delayMinutes: Math.round((actual - advertised) / 60_000), delayBasis };
 }
 
+/** Best known time at the station: actual, then estimated, then advertised. */
+function expectedTime(raw: RawTrainAnnouncement): number {
+  const time = Date.parse(raw.TimeAtLocation ?? raw.EstimatedTimeAtLocation ?? raw.AdvertisedTimeAtLocation ?? '');
+  return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
+}
+
+/**
+ * Drops duplicates (the two queries do not overlap, but a train is only listed once anyway), orders by the best
+ * known time so a delayed train sits where it will actually come, and keeps the first `limit`.
+ */
+function mergeByExpectedTime(items: RawTrainAnnouncement[], limit: number): RawTrainAnnouncement[] {
+  const seen = new Set<string>();
+  const unique = items.filter((item) => {
+    const key = item.ActivityId ?? `${item.AdvertisedTrainIdent}|${item.AdvertisedTimeAtLocation}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return unique
+    .map((item, index) => ({ item, index, time: expectedTime(item) }))
+    .sort((a, b) => a.time - b.time || a.index - b.index)
+    .map(({ item }) => item)
+    .slice(0, limit);
+}
+
 export function toTrainAnnouncement(raw: RawTrainAnnouncement, names: Map<string, string>): TrainAnnouncement {
   return {
     train: raw.AdvertisedTrainIdent,
@@ -101,28 +126,38 @@ export async function getTrainAnnouncementsTool(input: GetTrainAnnouncementsInpu
   const to = new Date(now + input.hoursAhead * 3_600_000);
   const lookback = new Date(from.getTime() - DELAYED_LOOKBACK_HOURS * 3_600_000);
 
-  const raw = await queryTrafikinfo<RawTrainAnnouncement>({
-    namespace: 'Rail.TrafficInfo',
-    objectType: 'TrainAnnouncement',
-    schemaVersion: '2.0',
-    filter: and(
-      eq('LocationSignature', station.signature),
-      eq('ActivityType', ACTIVITY[input.direction]),
-      eq('Advertised', true),
-      or(
-        and(gte('AdvertisedTimeAtLocation', from.toISOString()), lte('AdvertisedTimeAtLocation', to.toISOString())),
-        // Advertised before the window but delayed into it: not left yet, or left within the window.
-        and(
-          gte('AdvertisedTimeAtLocation', lookback.toISOString()),
-          lt('AdvertisedTimeAtLocation', from.toISOString()),
-          or(gte('EstimatedTimeAtLocation', from.toISOString()), gte('TimeAtLocation', from.toISOString()))
+  const stationFilter = [
+    eq('LocationSignature', station.signature),
+    eq('ActivityType', ACTIVITY[input.direction]),
+    eq('Advertised', true),
+  ];
+  const query = (filter: string) =>
+    queryTrafikinfo<RawTrainAnnouncement>({
+      namespace: 'Rail.TrafficInfo',
+      objectType: 'TrainAnnouncement',
+      schemaVersion: '2.0',
+      filter,
+      orderBy: 'AdvertisedTimeAtLocation',
+      limit: input.limit,
+    });
+  // Two queries, each with its own limit, so that many delayed trains cannot crowd out the window.
+  const [inWindow, delayed] = await Promise.all([
+    query(and(...stationFilter, gte('AdvertisedTimeAtLocation', from.toISOString()), lte('AdvertisedTimeAtLocation', to.toISOString()))),
+    // Advertised before the window but delayed into it: not left yet, or left within the window.
+    query(
+      and(
+        ...stationFilter,
+        gte('AdvertisedTimeAtLocation', lookback.toISOString()),
+        lt('AdvertisedTimeAtLocation', from.toISOString()),
+        or(
+          and(gte('EstimatedTimeAtLocation', from.toISOString()), exists('TimeAtLocation', false)),
+          gte('TimeAtLocation', from.toISOString())
         )
       )
     ),
-    orderBy: 'AdvertisedTimeAtLocation',
-    limit: input.limit,
-  });
+  ]);
   const fetchedAt = new Date().toISOString();
+  const raw = mergeByExpectedTime([...delayed, ...inWindow], input.limit);
 
   const names = await stationNameMap();
 

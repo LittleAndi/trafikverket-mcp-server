@@ -38,6 +38,7 @@ export interface RawStation {
 }
 
 export interface RawTrainAnnouncement {
+  ActivityId?: string;
   ActivityType?: string;
   Advertised?: boolean;
   AdvertisedTimeAtLocation?: string;
