@@ -366,8 +366,8 @@ export async function getReplacementTrafficTool(input: GetReplacementTrafficInpu
   const fetchedAt = new Date().toISOString();
 
   const names = await stationNameMap();
-  // Only needed for nearestStation, so a failure leaves it out instead of failing the call. An empty name map means
-  // the station list just failed to load (failures are not cached), so it is not requested a second time.
+  // Only needed for nearestStation, so a failure leaves it out instead of failing the call. stationNameMap returns an
+  // empty map only when the station list failed to load (failures are not cached), so it is not requested again.
   const stations = names.size > 0 ? await getStations().catch((): Station[] => []) : [];
 
   const trips = raw
