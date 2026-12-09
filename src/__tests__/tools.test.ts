@@ -235,6 +235,31 @@ describe('getTrainAnnouncementsTool', () => {
 
       expect(result.announcements.map((a) => a.train)).toEqual(['u1', 'd0', 'u2', 'd1']);
       expect(result.count).toBe(4);
+      const delayedQuery = vi.mocked(fetch).mock.calls.map(([, init]) => String(init?.body)).find((b) => b.includes('<LT name='));
+      // Latest advertised first, so that a full answer keeps the trains just before the window.
+      expect(delayedQuery).toContain('orderby="AdvertisedTimeAtLocation desc"');
+    });
+
+    it('stops at the last fetched advertised time when the window query is full', async () => {
+      mockTrafikinfo({ TrainStation: stationsFixture });
+      const fetchMock = vi.mocked(fetch);
+      const answer = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (url, init) => {
+        const body = String(init?.body ?? '');
+        if (!body.includes('objecttype="TrainAnnouncement"')) return answer(url, init);
+        const items = body.includes('<LT name="AdvertisedTimeAtLocation"')
+          ? [{ AdvertisedTrainIdent: 'd0', AdvertisedTimeAtLocation: '2026-12-08T22:00:00.000Z', EstimatedTimeAtLocation: '2026-12-09T01:00:00.000Z' }]
+          : [
+              { AdvertisedTrainIdent: 'u1', AdvertisedTimeAtLocation: '2026-12-09T00:30:00.000Z', EstimatedTimeAtLocation: '2026-12-09T02:00:00.000Z' },
+              { AdvertisedTrainIdent: 'u2', AdvertisedTimeAtLocation: '2026-12-09T00:40:00.000Z' },
+            ];
+        return new Response(JSON.stringify({ RESPONSE: { RESULT: [{ TrainAnnouncement: items }] } }));
+      });
+
+      const result = await getTrainAnnouncementsTool(getTrainAnnouncementsSchema.parse({ station: 'Cst', limit: 2 }));
+
+      // A train advertised after 00:40 was not fetched and could come before d0 (01:00) or u1 (02:00).
+      expect(result.announcements.map((a) => a.train)).toEqual(['u2']);
     });
 
     // Only 550 matches the delayed-train query at the capture time; 548 and 2052 arrived before the window and are

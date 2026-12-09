@@ -19,7 +19,7 @@ export const getTrainAnnouncementsSchema = z.object({
     .max(120)
     .default(15)
     .describe(
-      'How many minutes back from now to include by advertised time (0-120). Trains advertised earlier are ' +
+      'How many minutes back from now to include by advertised time (0-120). Trains advertised up to 24 hours earlier are ' +
         'still included while they have not left and their estimated time is not more than this many minutes ago ' +
         '(delayed trains), and when they left or arrived within this many minutes'
     ),
@@ -79,18 +79,29 @@ function expectedTime(raw: RawTrainAnnouncement): number {
 
 /**
  * Drops duplicates (the two queries do not overlap, but a train is only listed once anyway), orders by the best
- * known time so a delayed train sits where it will actually come, and keeps the first `limit`.
+ * known time so a delayed train sits where it will actually come, and keeps the first `limit`. Rows expected after
+ * `cutoff` are dropped, because trains not fetched could come before them.
  */
-function mergeByExpectedTime(items: RawTrainAnnouncement[], limit: number): RawTrainAnnouncement[] {
+function mergeByExpectedTime(
+  items: RawTrainAnnouncement[],
+  limit: number,
+  cutoff = Number.POSITIVE_INFINITY
+): RawTrainAnnouncement[] {
   const seen = new Set<string>();
   const unique = items.filter((item) => {
-    const key = item.ActivityId ?? `${item.AdvertisedTrainIdent}|${item.AdvertisedTimeAtLocation}`;
+    const key =
+      item.ActivityId ??
+      (item.AdvertisedTrainIdent && item.AdvertisedTimeAtLocation
+        ? `${item.AdvertisedTrainIdent}|${item.AdvertisedTimeAtLocation}`
+        : undefined);
+    if (key === undefined) return true;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
   return unique
     .map((item, index) => ({ item, index, time: expectedTime(item) }))
+    .filter(({ time }) => !(time > cutoff))
     .sort((a, b) => a.time - b.time || a.index - b.index)
     .map(({ item }) => item)
     .slice(0, limit);
@@ -131,13 +142,13 @@ export async function getTrainAnnouncementsTool(input: GetTrainAnnouncementsInpu
     eq('ActivityType', ACTIVITY[input.direction]),
     eq('Advertised', true),
   ];
-  const query = (filter: string) =>
+  const query = (filter: string, orderBy = 'AdvertisedTimeAtLocation') =>
     queryTrafikinfo<RawTrainAnnouncement>({
       namespace: 'Rail.TrafficInfo',
       objectType: 'TrainAnnouncement',
       schemaVersion: '2.0',
       filter,
-      orderBy: 'AdvertisedTimeAtLocation',
+      orderBy,
       limit: input.limit,
     });
   // Two queries, each with its own limit, so that many delayed trains cannot crowd out the window.
@@ -153,11 +164,16 @@ export async function getTrainAnnouncementsTool(input: GetTrainAnnouncementsInpu
           and(gte('EstimatedTimeAtLocation', from.toISOString()), exists('TimeAtLocation', false)),
           gte('TimeAtLocation', from.toISOString())
         )
-      )
+      ),
+      // Latest first, so that a full answer keeps the trains advertised just before the window.
+      'AdvertisedTimeAtLocation desc'
     ),
   ]);
   const fetchedAt = new Date().toISOString();
-  const raw = mergeByExpectedTime([...delayed, ...inWindow], input.limit);
+  // A full window answer may have left out later trains; nothing expected after the last one fetched can be shown
+  // without them.
+  const lastFetched = inWindow.length >= input.limit ? inWindow.at(-1)?.AdvertisedTimeAtLocation : undefined;
+  const raw = mergeByExpectedTime([...delayed, ...inWindow], input.limit, lastFetched ? Date.parse(lastFetched) : undefined);
 
   const names = await stationNameMap();
 

@@ -111,7 +111,7 @@ server.registerTool(
       `from minutesBack before now to hoursAhead after now (returned as window), plus trains advertised up to ` +
       `24 hours earlier that have not left yet and are expected at or after the window start (even after its ` +
       `end), or that left within the window. Results are ordered by the best known time (actual, then ` +
-      `estimated, then advertised), and limit applies to the merged list. Use get_train_messages for broader disruption ` +
+      `estimated, then advertised), and limit applies to the merged list, which can then end early. Use get_train_messages for broader disruption ` +
       `notices (track work, faults) instead of per-train data. Times are ISO 8601, delays in minutes ` +
       `(positive = late). delayBasis says what delayMinutes is based on: "actual", "estimated" or ` +
       `"preliminary" (a preliminary estimate); "none" comes with delayMinutes null and means the delay is ` +
